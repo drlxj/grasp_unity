@@ -14,9 +14,10 @@ Usage (grasping env):
   python make_grasp_stage.py --set all --skip-export --frame-cols 0 11 --frame-rows 0 8
   python make_grasp_stage.py --set showcase --skip-export --width 1600 --samples 32
   python make_grasp_stage.py --set all --skip-export --low     # low, slanting, 16:9
+  python make_grasp_stage.py --set showcase --skip-export --pose oor   # out-of-reach gestures
 
-Writes <out-dir>/stage_<set>_<hand>[_c<cols>_r<rows>].png, the suffix naming the
-framed cells if not all; the raw render, label positions and (with --save-blend) the
+Writes <out-dir>/stage_<set>_<hand>[_<pose>][_low_o<orbit>][_c<cols>_r<rows>].png, the
+suffixes naming a posture other than in-reach, the low view and the framed cells; the raw render, label positions and (with --save-blend) the
 .blend scene stay in a folder of the same name.
 """
 import argparse
@@ -60,7 +61,7 @@ def render(scenes, out_dir, args):
     for flag in ("elevation", "orbit", "aspect"):
         if getattr(args, flag) is not None:
             cmd += ["--" + flag, str(getattr(args, flag))]
-    cmd += ["--first-row", args.first_row]
+    cmd += ["--first-row", args.first_row, "--pose", args.pose]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             encoding="utf-8", errors="replace")
     log = []
@@ -124,6 +125,8 @@ def main():
     p.add_argument("--orbit", type=float, help="degrees the camera swings round from the grid's azimuth")
     p.add_argument("--aspect", type=float, help="fixed frame width over height; the frame is then not cropped")
     p.add_argument("--first-row", choices=("far", "near"), default="far")
+    p.add_argument("--pose", choices=("ir", "oor", "both"), default="ir",
+                   help="the in-reach grasp, the out-of-reach gesture, or both, wrist on wrist")
     p.add_argument("--low", action="store_true",
                    help=f"shorthand for the low slanting view: {' '.join(LOW_VIEW)}")
     p.add_argument("--blender", type=Path, default=BLENDER)
@@ -138,7 +141,8 @@ def main():
         args.fov = 20.0
 
     scenes = args.out_dir / f"scenes_{args.set}"
-    name = f"stage_{args.set}_{args.hand}" + (f"_low_o{args.orbit:g}" if args.low else "")
+    name = f"stage_{args.set}_{args.hand}" + (f"_{args.pose}" if args.pose != "ir" else "") \
+        + (f"_low_o{args.orbit:g}" if args.low else "")
     if args.frame_cols or args.frame_rows:
         name += "_c{}-{}_r{}-{}".format(*(args.frame_cols or ("", "")), *(args.frame_rows or ("", "")))
     if not args.skip_export:

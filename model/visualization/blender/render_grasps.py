@@ -7,6 +7,7 @@ Runs inside Blender, not the grasping env:
           [--width 4000] [--samples 128] [--hand skeleton|skin] [--fov 20]
           [--rows level|packed] [--frame-cols 0 11] [--frame-rows 0 10] [--save-blend]
           [--elevation 15] [--orbit 35] [--aspect 1.7778] [--first-row near|far]
+          [--pose ir|oor|both]
 
 Each cell is its object in the object's default orientation with one grasp around it,
 so every column shows one object the same way round and the hands reaching it from
@@ -15,6 +16,12 @@ clusters, and rows recede from the viewer, spaced by what each cell actually cov
 screen so nothing overlaps. Every object's bottom sits at one height, FLOOR_DROP above a
 shadow-catching floor. The camera frames the whole stage, or with --frame-cols and
 --frame-rows (0-based, end excluded) only those cells, the rest still in the scene.
+
+Each cell holds its trial's in-reach grasp, or with --pose oor the out-of-reach gesture
+made before it, wrist on the same wrist; --pose both draws the out-of-reach hand as a
+thin ghost under the in-reach one, each in-reach joint tinted by how far it moved, as
+render_showcase_rows.row_pose_gap does. Cells are laid out to clear both postures, so
+the three show every cell in the same place.
 
 The grid is always square to the viewing azimuth the cells were chosen for, so every
 object faces its row the same way. The camera's own elevation sets how far apart the
@@ -256,8 +263,34 @@ def instanced_mesh(name, kind, transforms):
     return mesh
 
 
-def add_skeleton(hand, skeleton, joint_radius, bone_radius, joint_mat, bone_mat):
-    """Spheres at the joints and cylinders along the bones, one mesh each."""
+def ramp_color(ramp, value):
+    """
+    Linear RGBA at `value` (0..1) along sRGB hex stops spread evenly, blended in sRGB as
+    matplotlib's LinearSegmentedColormap.from_list blends them.
+    """
+    stops = np.array([[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in ramp])
+    x = min(max(value, 0.0), 1.0) * (len(stops) - 1)
+    k = min(int(x), len(stops) - 2)
+    srgb = stops[k] + (stops[k + 1] - stops[k]) * (x - k)
+    return hex_to_linear("#" + "".join(f"{round(c * 255):02x}" for c in srgb))
+
+
+def tint_material():
+    """Base colour read from each vertex's 'tint' attribute."""
+    mat = material("JointTint", JOINT_HEX, 0.3)
+    nodes = mat.node_tree.nodes
+    attr = nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "tint"
+    mat.node_tree.links.new(attr.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+    return mat
+
+
+def skeleton_transforms(hand, skeleton, joint_radius, bone_radius):
+    """
+    The 4x4 transforms placing the unit sphere at each joint and the unit cylinder along
+    each bone, in Blender's axes. Two postures of one hand give meshes that match vertex
+    for vertex, so one can be a shape key of the other.
+    """
     points = [Y_UP_TO_Z_UP @ Vector(p) for p in hand]
     spheres = [np.array(Matrix.Translation(p) @ Matrix.Scale(joint_radius, 4)) for p in points]
     cylinders = []
@@ -267,7 +300,21 @@ def add_skeleton(hand, skeleton, joint_radius, bone_radius, joint_mat, bone_mat)
         scale = Matrix.Diagonal((bone_radius, bone_radius, axis.length, 1.0))
         orient = axis.to_track_quat("Z", "Y").to_matrix().to_4x4()
         cylinders.append(np.array(Matrix.Translation((pa + pb) / 2) @ orient @ scale))
-    return [link_mesh("Joints", instanced_mesh("Joints", "sphere", spheres), joint_mat),
+    return spheres, cylinders
+
+
+def add_skeleton(hand, skeleton, joint_radius, bone_radius, joint_mat, bone_mat, joint_colors=None):
+    """
+    Spheres at the joints and cylinders along the bones, one mesh each. With
+    joint_colors, (21, 4) linear RGBA, each sphere is painted its joint's colour, for a
+    material that reads the 'tint' attribute.
+    """
+    spheres, cylinders = skeleton_transforms(hand, skeleton, joint_radius, bone_radius)
+    joints = instanced_mesh("Joints", "sphere", spheres)
+    if joint_colors is not None:
+        per_vertex = np.repeat(np.asarray(joint_colors, dtype=np.float32), len(template("sphere")[0]), axis=0)
+        joints.color_attributes.new("tint", "FLOAT_COLOR", "POINT").data.foreach_set("color", per_vertex.ravel())
+    return [link_mesh("Joints", joints, joint_mat),
             link_mesh("Bones", instanced_mesh("Bones", "cylinder", cylinders), bone_mat)]
 
 
@@ -375,20 +422,41 @@ def skin_material():
 
 # --------------------------------------------------------------------------- stage
 
-def build_cell(name, spec, column, cell, scenes, mats, hand_mode):
+def skeleton_points(hand, skeleton, per_bone=4):
+    """Points along a hand's bones, joints included, in Blender's axes: (N, 3)."""
+    p = np.array(hand) @ np.array(Y_UP_TO_Z_UP).T
+    s = np.linspace(0.0, 1.0, per_bone + 1)[:, None, None]
+    a, b = (list(ends) for ends in zip(*skeleton))
+    return (p[a] + s * (p[b] - p[a])).reshape(-1, 3)
+
+
+def build_cell(name, spec, column, cell, scenes, mats, hand_mode, pose):
     """
     One cell at the origin, parented to an empty that places it on the stage. Its object
-    is lifted so its bottom is at z = 0. Returns (empty, world vertices before placing).
+    is lifted so its bottom is at z = 0. Returns (empty, world vertices before placing),
+    covering both postures where the cell has two.
     """
     obj = add_object(scenes / f"{column['object']}.npz", cell["obj_rot"], cell["obj_trans"], mats["obj"])
+    shown = cell["hand_oor"] if pose == "oor" else cell["hand"]
     if hand_mode == "skin":
-        hand = add_skin(cell["hand"], mats["skin"])
+        hand = add_skin(shown, mats["skin"])
+    elif pose == "both":
+        ghost = spec["ghost"]["scale"]
+        tints = [ramp_color(spec["offset_ramp"], cm / spec["offset_max_cm"]) for cm in cell["offset_cm"]]
+        hand = add_skeleton(cell["hand_oor"], spec["skeleton"], spec["joint_radius"] * ghost,
+                            spec["bone_radius"] * ghost, mats["ghost"], mats["ghost"])
+        hand += add_skeleton(cell["hand"], spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
+                             mats["tint"], mats["bone"], joint_colors=tints)
     else:
-        hand = add_skeleton(cell["hand"], spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
+        hand = add_skeleton(shown, spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
                             mats["joint"], mats["bone"])
     lift = -world_verts(obj)[:, 2].min()
-    points = np.vstack([world_verts(o) for o in (obj, *hand)]) + [0, 0, lift]
+    points = np.vstack([world_verts(o) for o in (obj, *hand)])
     points = points[::max(1, len(points) // LAYOUT_POINTS)]
+    if "hand_oor" in cell:  # the posture not drawn still takes its room
+        other = cell["hand"] if pose == "oor" else cell["hand_oor"]
+        points = np.vstack([points, skeleton_points(other, spec["skeleton"])])
+    points = points + [0, 0, lift]
     empty = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(empty)
     for child in (obj, *hand):
@@ -518,6 +586,8 @@ def parse_args():
                    help="degrees the camera swings round the stage from the grid's own azimuth")
     p.add_argument("--aspect", type=float, help="frame width over height (default: fit the framed cells)")
     p.add_argument("--first-row", choices=("far", "near"), default="far")
+    p.add_argument("--pose", choices=("ir", "oor", "both"), default="ir",
+                   help="the in-reach grasp, the out-of-reach gesture, or both, wrist on wrist")
     return p.parse_args(argv)
 
 
@@ -536,7 +606,8 @@ def main():
 
     scene = reset_scene(args.samples)
     mats = dict(obj=material("Object", OBJECT_HEX, 0.55, 0.3), bone=material("Bone", BONE_HEX, 0.35),
-                joint=material("Joint", JOINT_HEX, 0.3), skin=skin_material())
+                joint=material("Joint", JOINT_HEX, 0.3), skin=skin_material(), tint=tint_material(),
+                ghost=material("Ghost", spec.get("ghost", {}).get("hex", JOINT_HEX), 0.4))
     azimuth = spec["camera"]["azimuth"]
     elevation = spec["camera"]["elevation"] if args.elevation is None else args.elevation
     grid_view = direction(azimuth, elevation)  # the grid is laid out square to this
@@ -549,7 +620,7 @@ def main():
         grid.append([])
         for cell in column["cells"]:
             empty, points = build_cell(f"{column['object']}_{cell['row']}", spec, column, cell,
-                                       args.scenes, mats, args.hand)
+                                       args.scenes, mats, args.hand, args.pose)
             empties[-1].append(empty)
             grid[-1].append(points)
         print(f"BUILT {column['object']} ({elapsed()})", flush=True)
