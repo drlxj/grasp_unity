@@ -13,6 +13,7 @@ Usage (from visualization/): python core/scan_org_dataset.py [--out outputs/org_
 """
 import argparse
 import csv
+import json
 import os
 import random
 import re
@@ -53,39 +54,54 @@ def _bool_array_stats(segment):
 
 
 def scan_file(path):
-    """Every trial in one all_trials.json, as a list of dicts keyed by FIELDS."""
+    """
+    Every trial in one all_trials.json, as a list of dicts keyed by FIELDS.
+
+    The regex expects the logger's compact JSON. A file saved in any other layout (one
+    re-indented by an editor, say) matches nothing, or only part of it, and is read with
+    json.load instead -- slower, but no trial goes missing.
+    """
     raw = Path(path).read_bytes()
     headers = HEADER.findall(raw)
     labeled = LABELED_FRAMES.findall(raw)
     in_reach = IN_REACH_FRAMES.findall(raw)
     rel = os.path.relpath(path, ORG_DATASET).replace(os.sep, "/")
     subject, obj_dir, session_ts = rel.split("/")[:3]
+    where = dict(subject=subject, obj_dir=obj_dir, session_ts=session_ts,
+                 file_mb=round(len(raw) / 1e6, 2), rel_path=rel)
+
+    if not headers or not len(headers) == len(labeled) == len(in_reach):
+        return [dict(**where, **_parsed(trial)) for trial in json.loads(raw)]
 
     rows = []
-    for i, head in enumerate(headers):
-        n_frames, n_labeled = _bool_array_stats(labeled[i] if i < len(labeled) else b"")
-        _, n_in_reach = _bool_array_stats(in_reach[i] if i < len(in_reach) else b"")
+    for head, lab, reach in zip(headers, labeled, in_reach):
+        n_frames, n_labeled = _bool_array_stats(lab)
+        _, n_in_reach = _bool_array_stats(reach)
         rows.append(dict(
-            subject=subject, obj_dir=obj_dir, session_ts=session_ts,
-            user_id=head[0].decode(), session_id=head[1].decode(),
+            **where, user_id=head[0].decode(), session_id=head[1].decode(),
             target_object=head[2].decode(), object_name=head[3].decode(),
             trial_index=int(head[4]), oor_label=int(head[5]), ir_label=int(head[6]),
             n_frames=n_frames, n_labeled=n_labeled, n_in_reach=n_in_reach,
-            file_mb=round(len(raw) / 1e6, 2), rel_path=rel,
         ))
     return rows
+
+
+def _parsed(trial):
+    """The scanned fields of one trial already loaded by json.load."""
+    return dict(user_id=trial["userId"], session_id=trial["sessionId"],
+                target_object=trial["targetObjectName"], object_name=trial["objectName"],
+                trial_index=trial["trialIndex"], oor_label=trial["oorLabel"],
+                ir_label=trial["irLabel"], n_frames=len(trial["isLabeledFrame"]),
+                n_labeled=sum(trial["isLabeledFrame"]), n_in_reach=sum(trial["isInReachFrame"]))
 
 
 def verify(rows, n_files, seed=0):
     """
     Re-read a random sample of files with json.load and compare every scanned field.
 
-    The regex trusts a field order it does not enforce, so this is what makes the fast
-    path safe to rely on: if the logger ever writes the scalars in another order, the
-    header simply stops matching and this reports the missing trials.
+    The regex trusts a field order it does not enforce. A file it cannot read at all
+    goes to json.load in scan_file; this guards against one it reads wrongly.
     """
-    import json
-
     by_file = {}
     for row in rows:
         by_file.setdefault(row["rel_path"], []).append(row)
