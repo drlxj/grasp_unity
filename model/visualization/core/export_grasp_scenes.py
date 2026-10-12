@@ -4,8 +4,8 @@ The grasp stages' scenes, written out for Blender as plain arrays its own Python
 
 Two sets of cells, one column per object and one grasp per cell:
 
-  showcase   the grasp figure: render_showcase_rows.row_grasps' eight objects, one per
-             cluster of the paper, and down each column its five distinct grasps
+  showcase   eight objects (picks.SHOWCASE_OBJECTS), one per cluster of the paper, and
+             down each column its five distinct grasps
   all        the whole dataset: all 30 objects, grouped by the paper's eight clusters,
              and down each column every participant's in-reach grasp of it at every
              orientation (19 x 3), ordered so that similar grasps sit together
@@ -18,23 +18,26 @@ pose_offsets.csv.
 
 Blender cannot import torch or aitviewer, so the choosing happens here, in the grasping
 environment, and render_grasps.py only lays out and draws what it is given. Every cell
-is already in its object's own frame (in_object_frame), the object centred on the
-origin in its default orientation, so placing a cell on the stage is a translation.
-Everything stays in the dataset's frame (y up, metres); the one change of axes to
-Blender's z-up lives in render_grasps.py.
+is already in its object's own frame (core.grasps.in_object_frame), the object centred
+on the origin in its default orientation, so placing a cell on the stage is a
+translation. Everything stays in the dataset's frame (y up, metres); the one change of
+axes to Blender's z-up lives in render_grasps.py.
 
-The scene also names the overview video's highlights (CLOSEUPS, SWAPS): the cells it
-closes in on, and the sessions whose frozen posture it shows meeting replacement
-objects, each replacement carried into its session's cell the way the out-of-reach
-hand is, wrist on the in-reach wrist by translation only.
+The scene also names the overview video's highlights (picks.CLOSEUPS, picks.SWAPS): the
+cells it closes in on, and the sessions whose frozen posture it shows meeting
+replacement objects, each replacement carried into its session's cell the way the
+out-of-reach hand is, wrist on the in-reach wrist by translation only.
+
+Only data goes into the scene; how it looks (colours, the ghost's thickness, the offset
+ramp) Blender takes from org_style directly, so restyling never needs a re-export.
 
 Writes <out>/scene.json (the columns, their cells and each cell's provenance, and the
 highlights) and <out>/<object>.npz (each object's mesh, once).
 
-Usage (grasping env):
-  python export_grasp_scenes.py --set showcase
-  python export_grasp_scenes.py --set all
-  python export_grasp_scenes.py --set all --highlights-only   # redo just the highlights
+Usage (grasping env, from visualization/):
+  python core/export_grasp_scenes.py --set showcase
+  python core/export_grasp_scenes.py --set all
+  python core/export_grasp_scenes.py --set all --highlights-only   # redo just the highlights
 """
 import argparse
 import json
@@ -43,18 +46,18 @@ from pathlib import Path
 
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-VIS_DIR = HERE.parent
-if str(VIS_DIR) not in sys.path:
-    sys.path.insert(0, str(VIS_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402  (puts model/ on sys.path)
 
-import render_showcase_rows as rows  # also puts model/ on sys.path
+import dataset_utils  # noqa: E402
+from core import grasps, picks  # noqa: E402
+from org_style import BONE_RADIUS, JOINT_RADIUS, font_path, mark, verdict_of  # noqa: E402
 
-import dataset_utils
-import visualize_collected_data as viz
-from org_style import OFFSET_MAX_CM, OFFSET_RAMP, VERDICT_HEX, verdict_of
+OUT_ROOT = paths.BLENDER_OUT
 
-OUT_ROOT = rows.DEFAULT_OUT / "blender"
+# The direction every cell is chosen and laid out for, (azimuth, elevation) in degrees:
+# from behind and high up, so the hand shows over the object from any side.
+STAGE_CAMERA = (160.0, 60.0)
 
 # The paper's eight clusters of the 30 objects (Silhouette method on the similarity
 # matrix), in the paper's order. The paper's list leaves out the cup; its text groups
@@ -70,23 +73,6 @@ CLUSTERS = (
     ("disklid", "gamecontroller", "mouse", "plate", "smartphone"),
 )
 
-# The overview video's highlights, named by session like render_showcase_rows' picks so
-# that a re-export, which may reorder the rows, keeps them.
-CLOSEUPS = (
-    # A typical offset on an object whose shape says how to hold it: a mug held by its
-    # handle, 1.95 cm on average against the median cell's 2.17 -- the posture barely
-    # changes once the mug is within reach.
-    "s20/mug/20250801_170419/all_trials.json",
-    # A large one on an object whose size is hard to judge from afar: the flat lid has
-    # the largest mean offset of the 30 objects (3.35 cm), and this cell's 4.48 cm is at
-    # the 90th percentile of all cells. Out of reach the hand opens wide over the lid;
-    # within reach it comes down to pinch the knob.
-    "s4/disklid/20250724_102925/all_trials.json",
-)
-# Sessions whose frozen posture meets replacement objects, one of each outcome, in
-# render_showcase_rows' order: the paper figure's negatives row.
-SWAPS = (rows.SHOWCASE["negatives"],)
-
 
 def oor_hand(trial, still):
     """
@@ -95,7 +81,7 @@ def oor_hand(trial, still):
     is the posture itself. Both postures are wrist-relative in the same world axes, so
     their wrists meet, and nothing is rotated to match the other.
     """
-    turn = still.obj_rot[0] @ trial.obj_rot[trial.ir_frame].T  # reference @ rot.T, as in_object_frame
+    turn = still.obj_rot[0] @ trial.obj_rot[trial.ir_frame].T  # reference @ rot.T, as grasps.in_object_frame
     wrist = still.hand[0][0]  # where the in-reach wrist landed; both hands have theirs at 0
     return trial.hand[trial.oor_frame] @ turn.T + wrist
 
@@ -103,7 +89,7 @@ def oor_hand(trial, still):
 def cell(grasp, still, **extra):
     oor = oor_hand(grasp["trial"], still)
     return dict(subject=grasp["subject"],
-                rel_path=Path(grasp["path"]).relative_to(rows.ORG_DATASET).as_posix(),
+                rel_path=Path(grasp["path"]).relative_to(paths.ORG_DATASET).as_posix(),
                 hand=still.hand[0].round(6).tolist(),
                 hand_oor=oor.round(6).tolist(),
                 offset_cm=(np.linalg.norm(oor - still.hand[0], axis=1) * 100).round(3).tolist(),
@@ -137,8 +123,8 @@ def replacement(c, path, index, sources, out_dir):
     save_mesh(out_dir, trial.object_name, trial.entry)
     verdict = verdict_of(trial.oor_label, trial.ir_label)
     reached = trial.ir_frame is not None
-    entry = dict(trial=index, object=trial.object_name, verdict=verdict, color=VERDICT_HEX[verdict],
-                 oor_mark=rows.mark(trial.oor_label), ir_mark=rows.mark(trial.ir_label) if reached else None,
+    entry = dict(trial=index, object=trial.object_name, verdict=verdict,
+                 oor_mark=mark(trial.oor_label), ir_mark=mark(trial.ir_label) if reached else None,
                  obj_rot_oor=rot_far.round(6).tolist(),
                  obj_trans_oor=(-rot_far @ ((verts.min(axis=0) + verts.max(axis=0)) / 2)).round(6).tolist())
     if reached:
@@ -156,26 +142,24 @@ def replacement(c, path, index, sources, out_dir):
 
 def highlights(columns, out_dir, sources):
     """The close-ups and replacement sessions found in these columns, as scene entries."""
-    from matplotlib import font_manager
-
     closeups = []
-    for rel_path in CLOSEUPS:
+    for rel_path in picks.CLOSEUPS:
         column, c = locate(columns, rel_path)
         if c is not None:
             closeups.append(dict(object=column["object"], row=c["row"], rel_path=rel_path,
                                  mean_offset_cm=round(float(np.mean(c["offset_cm"][1:])), 3)))
     swaps = []
-    for pick in SWAPS:
+    for pick in picks.SWAPS:
         column, c = locate(columns, pick["rel_path"])
         if c is None:
             continue
         print(f"  replacements in {column['object']} row {c['row']} ({pick['rel_path']})")
-        path = rows.ORG_DATASET / pick["rel_path"]
+        path = paths.ORG_DATASET / pick["rel_path"]
         swaps.append(dict(object=column["object"], row=c["row"], rel_path=pick["rel_path"],
                           replacements=[replacement(c, path, pick["trials"][key], sources, out_dir)
-                                        for key, _ in rows.OUTCOMES]))
-    # The marks' font: DejaVu Sans, as rows.font, which has the check and cross glyphs.
-    return dict(closeups=closeups, swaps=swaps, mark_font=font_manager.findfont("DejaVu Sans"))
+                                        for key, _ in picks.OUTCOMES]))
+    # The marks' font file, found here because Blender has no matplotlib to look for it.
+    return dict(closeups=closeups, swaps=swaps, mark_font=font_path())
 
 
 def save_mesh(out_dir, object_name, entry):
@@ -186,13 +170,14 @@ def save_mesh(out_dir, object_name, entry):
 def showcase_columns(out_dir, sources):
     """The grasp figure's columns: five distinct grasps of each cluster's representative."""
     columns = []
-    for cluster, object_name in enumerate(rows.GRASP_OBJECTS, start=1):
-        grasps = [g for g in rows.object_grasps(object_name, sources) if rows.in_contact(g["still"])]
-        chosen = rows.distinct_grasps(grasps, rows.GRASP_ROWS, symmetric=object_name in rows.SYMMETRIC_OBJECTS)
+    for cluster, object_name in enumerate(picks.SHOWCASE_OBJECTS, start=1):
+        touching = [g for g in grasps.object_grasps(object_name, sources) if grasps.in_contact(g["still"])]
+        chosen = grasps.distinct_grasps(touching, picks.SHOWCASE_ROWS,
+                                        symmetric=object_name in grasps.SYMMETRIC_OBJECTS)
         save_mesh(out_dir, object_name, chosen[0][0]["trial"].entry)
         columns.append(dict(object=object_name, cluster=cluster,
                             cells=[cell(g, g["still"], share=round(share, 3)) for g, share in chosen]))
-        print(f"  {object_name:<15} {len(grasps)} grasps in contact; rows cover "
+        print(f"  {object_name:<15} {len(touching)} grasps in contact; rows cover "
               + ", ".join(f"{share:.0%}" for _, share in chosen))
     return columns
 
@@ -221,16 +206,16 @@ def all_columns(out_dir, sources):
     columns = []
     for cluster, members in enumerate(CLUSTERS, start=1):
         for object_name in members:
-            grasps = rows.object_grasps(object_name, sources)
-            postures = [g["trial"].hand[g["trial"].ir_frame] for g in grasps]
+            every = grasps.object_grasps(object_name, sources)
+            postures = [g["trial"].hand[g["trial"].ir_frame] for g in every]
             order = similarity_order(postures)
-            save_mesh(out_dir, object_name, grasps[0]["trial"].entry)
-            touching = [rows.in_contact(g["still"]) for g in grasps]
+            save_mesh(out_dir, object_name, every[0]["trial"].entry)
+            touching = [grasps.in_contact(g["still"]) for g in every]
             columns.append(dict(object=object_name, cluster=cluster,
-                                cells=[cell(grasps[i], grasps[i]["still"], in_contact=bool(touching[i]))
+                                cells=[cell(every[i], every[i]["still"], in_contact=bool(touching[i]))
                                        for i in order]))
-            print(f"  cluster {cluster}  {object_name:<15} {len(grasps)} grasps "
-                  f"({len(grasps) - sum(touching)} not within {rows.CONTACT_CM:g} cm of the object)", flush=True)
+            print(f"  cluster {cluster}  {object_name:<15} {len(every)} grasps "
+                  f"({len(every) - sum(touching)} not within {grasps.CONTACT_CM:g} cm of the object)", flush=True)
     return columns
 
 
@@ -240,13 +225,8 @@ def export(out_dir, which, sources):
     for column in columns:
         for r, c in enumerate(column["cells"], start=1):
             c["row"] = r
-    # The out-of-reach hand's look where both are drawn: row_pose_gap's ghost, and its
-    # offset ramp for tinting each in-reach joint by how far it moved.
-    ghost = dict(hex="#{:02x}{:02x}{:02x}".format(*(round(c * 255) for c in rows.GHOST_RGBA[:3])),
-                 scale=rows.GHOST_SCALE)
-    scene = dict(camera=dict(azimuth=rows.GRASP_CAMERA[0], elevation=rows.GRASP_CAMERA[1]),
-                 joint_radius=viz.JOINT_RADIUS, bone_radius=viz.BONE_RADIUS,
-                 ghost=ghost, offset_ramp=list(OFFSET_RAMP), offset_max_cm=OFFSET_MAX_CM,
+    scene = dict(camera=dict(azimuth=STAGE_CAMERA[0], elevation=STAGE_CAMERA[1]),
+                 joint_radius=JOINT_RADIUS, bone_radius=BONE_RADIUS,
                  skeleton=dataset_utils.HAND_SKELETON_LINES, columns=columns,
                  **highlights(columns, out_dir, sources))
     with open(out_dir / "scene.json", "w", encoding="utf-8") as f:

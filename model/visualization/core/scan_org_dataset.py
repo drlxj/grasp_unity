@@ -9,7 +9,7 @@ compact JSON, so a regex over the raw bytes gets the same numbers in seconds.
 
 The output is checked against a full json.load of a random sample -- see --verify.
 
-Usage: python scan_org_dataset.py [--out outputs/org_dataset/trials.csv] [--verify 6]
+Usage (from visualization/): python core/scan_org_dataset.py [--out outputs/org_dataset/trials.csv] [--verify 6]
 """
 import argparse
 import csv
@@ -20,10 +20,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-# This file lives in model/visualization/; outputs stay in model/outputs/.
-MODEL_DIR = Path(__file__).resolve().parents[1]
-ORG_DATASET = MODEL_DIR.parent / "dataset" / "ORG_dataset"
-DEFAULT_OUT = MODEL_DIR / "outputs" / "org_dataset" / "trials.csv"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import MODEL_DIR, ORG_DATASET, TRIALS_CSV as DEFAULT_OUT  # noqa: E402
 
 # The seven scalars are written in this order by DataLogger.cs and precede the big
 # per-frame arrays, so one pass over the bytes finds every trial header in the file.

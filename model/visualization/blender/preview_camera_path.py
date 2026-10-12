@@ -18,7 +18,7 @@ Stage positions are given as (u, v): u along the rank of columns (0 at the first
 column, metres), v back through the rows (0 at row 1, the near one). A column is also
 named by its object, a cell by (object, row).
 
-The cells the path stops at are the scene's highlights (export_grasp_scenes.CLOSEUPS
+The cells the path stops at are the scene's highlights (core.picks.CLOSEUPS
 and SWAPS): two close-ups of a grasp going from out of reach to in reach, then one
 session's cell where its object is replaced, in turn, by the objects its frozen posture
 was tried against -- shown out of reach (a pale ghost where the object stood, and the
@@ -40,8 +40,8 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_grasps as rg  # noqa: E402  (only its helpers; its main() is not run)
+from org_style import BONE_HEX, INK, JOINT_HEX, OBJECT_HEX, SURFACE, VERDICT_HEX  # noqa: E402
 
-SURFACE_HEX = "#fcfcfb"  # org_style.SURFACE
 TARGET_Z = 0.08          # height looked at over a cell: about the middle of a grasp
 SWAP_SECONDS = (25.4, 35.0)  # the replacements share this span, one after another
 SWAP_REACH = 0.45            # share of each one's turn spent out of reach before it comes in
@@ -142,9 +142,9 @@ def setup_look(scene):
     shading.show_cavity = False
     scene.display.render_aa = "8"
     scene.display.light_direction = (-0.4, 0.3, 0.87)
-    surface = rg.hex_to_linear(SURFACE_HEX)
+    surface = rg.hex_to_linear(SURFACE)
     scene.world.color = surface[:3]
-    for name, hex_color in (("Object", rg.OBJECT_HEX), ("Bone", rg.BONE_HEX), ("Joint", rg.JOINT_HEX)):
+    for name, hex_color in (("Object", OBJECT_HEX), ("Bone", BONE_HEX), ("Joint", JOINT_HEX)):
         if name in bpy.data.materials:
             bpy.data.materials[name].diffuse_color = rg.hex_to_linear(hex_color)
     # Workbench's studio light greys a level floor; the stills have none, only its
@@ -155,7 +155,7 @@ def setup_look(scene):
 
 def flat(name, hex_color, share=1.0):
     """A Workbench colour: `share` of hex_color over the page."""
-    page, ink = np.array(rg.hex_to_linear(SURFACE_HEX)), np.array(rg.hex_to_linear(hex_color))
+    page, ink = np.array(rg.hex_to_linear(SURFACE)), np.array(rg.hex_to_linear(hex_color))
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = tuple(page + (ink - page) * share)
     return mat
@@ -217,17 +217,18 @@ def add_swaps(spec, scenes, camera, fps):
     for k, rep in enumerate(swap["replacements"]):
         a = start + k * turn
         mid, b = a + turn * SWAP_REACH, a + turn
-        ghost = place(rep, rep["obj_rot_oor"], rep["obj_trans_oor"], flat("Ghost", rg.OBJECT_HEX, 0.5))
+        ghost = place(rep, rep["obj_rot_oor"], rep["obj_trans_oor"], flat("Ghost", OBJECT_HEX, 0.5))
         shown(ghost, [(a, mid)], fps)
-        shown(add_mark(rep["oor_mark"], "#1a1a1a", empty, font, camera), [(a + 0.3, mid)], fps)
+        shown(add_mark(rep["oor_mark"], INK, empty, font, camera), [(a + 0.3, mid)], fps)
+        color = VERDICT_HEX[rep["verdict"]]
         if "obj_rot" in rep:
-            solid = place(rep, rep["obj_rot"], rep["obj_trans"], flat("Reached", rep["color"]))
+            solid = place(rep, rep["obj_rot"], rep["obj_trans"], flat("Reached", color))
             final = rep["ir_mark"]
         else:
-            solid = place(rep, rep["obj_rot_oor"], rep["obj_trans_oor"], flat("Refused", rep["color"], GHOST_SHARE))
+            solid = place(rep, rep["obj_rot_oor"], rep["obj_trans_oor"], flat("Refused", color, GHOST_SHARE))
             final = rep["oor_mark"]
         shown(solid, [(mid, b)], fps)
-        shown(add_mark(final, rep["color"], empty, font, camera), [(mid, b)], fps)
+        shown(add_mark(final, color, empty, font, camera), [(mid, b)], fps)
 
 
 def set_video_output(scene, path, fps):

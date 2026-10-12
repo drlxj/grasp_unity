@@ -7,7 +7,7 @@ Runs inside Blender:
           --out <file.mp4> [--turn 5] [--width 1280] [--samples 32] [--stills 2 5 9]
 
 The cell starts as the grid shows it, the session's own object in the hand. Then each
-replacement (export_grasp_scenes.SWAPS, in render_showcase_rows.OUTCOMES' order) takes
+replacement (core.picks.SWAPS, in core.picks.OUTCOMES' order) takes
 one turn of --turn seconds, its beats as shares of the turn (TURN):
 
   in      the last object fades out; the replacement fades in as a ghost, standing where
@@ -38,8 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_grasps as rg  # noqa: E402
 from closeup_oor_to_ir import OBJECT_GHOST_ALPHA, object_attr, page_world  # noqa: E402
 from preview_camera_path import set_video_output  # noqa: E402
+from org_style import BONE_HEX, INK, JOINT_HEX, OBJECT_HEX, VERDICT_HEX  # noqa: E402
 
-INK_HEX = "#1a1a1a"  # org_style.INK
 INTRO, OUTRO = 1.0, 1.0  # seconds of the cell as the grid shows it, before and after
 # A turn's beats, as shares of it: (start, end).
 TURN = dict(fade_in=(0.0, 0.1), far=(0.1, 0.16), reach=(0.36, 0.6), near=(0.6, 0.66), fade_out=(0.9, 1.0))
@@ -221,9 +221,9 @@ def main():
     cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
     scene.collection.objects.link(cam)
     scene.camera = cam
-    mats = dict(joint=rg.material("Joint", rg.JOINT_HEX, 0.3), bone=rg.material("Bone", rg.BONE_HEX, 0.35))
+    mats = dict(joint=rg.material("Joint", JOINT_HEX, 0.3), bone=rg.material("Bone", BONE_HEX, 0.35))
     own = rg.add_object(args.scenes / f"{swap['object']}.npz", cell["obj_rot"], cell["obj_trans"],
-                        shown_material("Own", rg.OBJECT_HEX))
+                        shown_material("Own", OBJECT_HEX))
     lift = -rg.world_verts(own)[:, 2].min()
     own.location.z += lift
     hand = hand_with_keys(cell, spec, reps, mats)
@@ -235,7 +235,7 @@ def main():
     objs, poses = [], []
     for i, rep in enumerate(reps):
         obj = placed(args.scenes / f"{rep['object']}.npz", rep["obj_rot_oor"], rep["obj_trans_oor"],
-                     shown_material(f"Rep{i}", rg.OBJECT_HEX, rep["color"]), lift)
+                     shown_material(f"Rep{i}", OBJECT_HEX, VERDICT_HEX[rep["verdict"]]), lift)
         standing(obj)
         far = (obj.location.copy(), obj.rotation_quaternion.copy())
         near = None
@@ -287,9 +287,9 @@ def main():
             keys.pose(obj, r1, *near)
             keys.shape(hand, f"rep{i}", (0.0, 0.0), (r0, 0.0), (r1, 1.0),
                        (at(i, "fade_out"), 1.0), (at(i, "fade_out", 1), 0.0))
-        far_mark = add_mark(rep["oor_mark"], INK_HEX, font, mark_at, cam)
+        far_mark = add_mark(rep["oor_mark"], INK, font, mark_at, cam)
         keys.pop(far_mark, at(i, "far"), at(i, "near"))
-        near_mark = add_mark(rep["ir_mark"] or rep["oor_mark"], rep["color"], font, mark_at, cam)
+        near_mark = add_mark(rep["ir_mark"] or rep["oor_mark"], VERDICT_HEX[rep["verdict"]], font, mark_at, cam)
         keys.pop(near_mark, at(i, "near"), at(i, "fade_out", 1))
         print(f"TURN {i}: {rep['object']:<15} {rep['verdict']:<18} {turns[i]:.1f}-{turns[i] + T:.1f}s", flush=True)
 

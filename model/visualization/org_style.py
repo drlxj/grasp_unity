@@ -1,12 +1,15 @@
 """
 The one palette and verdict rule shared by every ORG_dataset visualization, so that a
-colour means the same thing in the 3D viewer, the overview charts and the project-page
-figures.
+colour means the same thing in the 3D viewer, the overview charts and the Blender renders.
 
-Each verdict comes in two forms. The hexes are for paper white (matplotlib). The RGBA
-values are the same hues for aitviewer, pre-divided by roughly 1.5: the scene runs at
+Each verdict comes in two forms. The hexes are for paper white (matplotlib, and Blender,
+which renders under the Standard view so a colour comes back as given). The RGBA values
+are the same hues for aitviewer, pre-divided by roughly 1.5: the scene runs at
 ambient_strength 2.0, and feeding it the colour we actually want back comes out
 fluorescent.
+
+Blender's own Python imports this module too, so it must stay importable with numpy
+alone: anything heavier is imported inside the function that needs it.
 """
 import numpy as np
 
@@ -39,11 +42,29 @@ VERDICT_LABELS = {
     "unsure": "unsure  (label 2)",
 }
 
+# The marks for one recorded judgement: yes, no, or not sure. DejaVu Sans has the glyphs.
+CHECK, CROSS = "✓", "✗"
+FONT = "DejaVu Sans"
+
 # The object carries the verdict, so the hand is kept neutral: a coloured hand next to a
 # coloured object leaves nothing for the eye to anchor on, and a blue hand beside a blue
 # object is worse still. Dark bones, lighter joints, one grey family, no hue of its own.
+# The hexes are Blender's; the RGBA values were tuned by eye for aitviewer's lighting
+# separately, and are not derived from them.
+BONE_HEX = "#3a3f47"
+JOINT_HEX = "#8d96a3"
 BONE_RGBA = (0.26, 0.28, 0.32, 1.0)
 JOINT_RGBA = (0.52, 0.55, 0.60, 1.0)
+JOINT_RADIUS = 0.0065  # metres
+BONE_RADIUS = 0.0038
+# The out-of-reach hand drawn with the in-reach one: the same grey family, lighter, and
+# thinner by GHOST_SCALE, so it reads as "where the hand was" without hiding the other.
+GHOST_HEX = "#a3a8b0"
+GHOST_SCALE = 0.35
+
+# An object that carries no verdict (every grasp of a stage is a target grasp): a
+# neutral warm grey.
+OBJECT_HEX = "#c4c0b8"
 
 # The renderer's colours are the paper colours divided by this, for the reason above.
 RENDER_DIM = 1.5
@@ -98,6 +119,30 @@ def verdict_of(oor_label, ir_label):
         ["unsure", "compatible", "wrong orientation"],
         default="incompatible")
     return str(names) if names.ndim == 0 else names
+
+
+def mark(label):
+    """The mark for one recorded judgement (a label 1, 0 or 2): yes, no, or not sure."""
+    return {1: CHECK, 0: CROSS}.get(label, "?")
+
+
+def font_path():
+    """FONT's file, as matplotlib ships it -- the one font file the marks can rely on."""
+    from matplotlib import font_manager
+
+    return font_manager.findfont(FONT)
+
+
+_FONTS = {}
+
+
+def font(px):
+    """FONT at this pixel size, for PIL."""
+    from PIL import ImageFont
+
+    if px not in _FONTS:
+        _FONTS[px] = ImageFont.truetype(font_path(), px)
+    return _FONTS[px]
 
 
 def style():

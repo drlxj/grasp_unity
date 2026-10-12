@@ -3,8 +3,8 @@
 A grasp stage rendered in Blender: export a set of cells, set them out on one floor,
 photograph them, and lay the picture on the page's background.
 
-  --set showcase   the grasp figure: eight objects, one per cluster of the paper, five
-                   distinct grasps each (render_showcase_rows.row_grasps' choice)
+  --set showcase   eight objects, one per cluster of the paper, five distinct grasps
+                   each (core.picks.SHOWCASE_OBJECTS)
   --set all        the whole dataset: 30 objects by cluster, every in-reach grasp of
                    each, similar grasps together down each column
 
@@ -16,9 +16,10 @@ Usage (grasping env):
   python make_grasp_stage.py --set all --skip-export --low     # low, slanting, 16:9
   python make_grasp_stage.py --set showcase --skip-export --pose oor   # out-of-reach gestures
 
-Writes <out-dir>/stage_<set>_<hand>[_<pose>][_low_o<orbit>][_c<cols>_r<rows>].png, the
-suffixes naming a posture other than in-reach, the low view and the framed cells; the raw render, label positions and (with --save-blend) the
-.blend scene stay in a folder of the same name.
+Writes <out-dir>/stage_<set>[_<pose>][_low_o<orbit>][_c<cols>_r<rows>].png, the suffixes
+naming a posture other than in-reach, the low view and the framed cells; the raw render,
+label positions and (with --save-blend) the .blend scene stay in a folder of the same
+name.
 """
 import argparse
 import json
@@ -30,10 +31,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-import render_showcase_rows as rows
-from org_style import INK, SURFACE
-
-import export_grasp_scenes
+import paths  # noqa: E402,F401  (puts model/ on sys.path)
+from core import export_grasp_scenes  # noqa: E402
+from org_style import INK, SURFACE, font  # noqa: E402
 
 BLENDER = Path(os.environ.get("BLENDER", r"D:\AppsData\STEAM\steamapps\common\Blender\blender.exe"))
 
@@ -52,7 +52,7 @@ LOW_VIEW = ["--elevation", "15", "--orbit", "35", "--fov", "40", "--aspect", "1.
 def render(scenes, out_dir, args):
     cmd = [str(args.blender), "-b", "--factory-startup", "--python", str(HERE / "render_grasps.py"), "--",
            "--scenes", str(scenes), "--out", str(out_dir), "--width", str(args.width),
-           "--samples", str(args.samples), "--hand", args.hand, "--fov", str(args.fov), "--rows", args.rows]
+           "--samples", str(args.samples), "--fov", str(args.fov), "--rows", args.rows]
     for flag in ("frame_cols", "frame_rows"):
         if getattr(args, flag):
             cmd += ["--" + flag.replace("_", "-"), *map(str, getattr(args, flag))]
@@ -97,9 +97,9 @@ def compose(stage_dir, path, titles, crop=True):
     canvas.alpha_composite(image.crop(box), (0, band))
     if titles:
         draw = ImageDraw.Draw(canvas)
-        font = rows.font(round(TITLE_SIZE * image.width))
+        title_font = font(round(TITLE_SIZE * image.width))
         for label in json.loads((stage_dir / "labels.json").read_text(encoding="utf-8")):
-            draw.text((label["x"] - box[0], band // 2), label["title"], font=font, fill=INK, anchor="mm")
+            draw.text((label["x"] - box[0], band // 2), label["title"], font=title_font, fill=INK, anchor="mm")
     canvas.convert("RGB").save(path)
     print(f"  stage: {canvas.width}x{canvas.height} px -> {path}")
 
@@ -112,7 +112,6 @@ def main():
     p.add_argument("--width", type=int, default=4000, help="render width in pixels")
     p.add_argument("--samples", type=int, default=128)
     p.add_argument("--fov", type=float, help="vertical field of view in degrees (default: 20, or 40 --low)")
-    p.add_argument("--hand", choices=("skeleton", "skin"), default="skeleton")
     p.add_argument("--rows", choices=("level", "packed"), default="level",
                    help="rows straight across the stage, or each column packed on its own")
     p.add_argument("--frame-cols", nargs=2, type=int, metavar=("START", "END"),
@@ -141,7 +140,7 @@ def main():
         args.fov = 20.0
 
     scenes = args.out_dir / f"scenes_{args.set}"
-    name = f"stage_{args.set}_{args.hand}" + (f"_{args.pose}" if args.pose != "ir" else "") \
+    name = f"stage_{args.set}" + (f"_{args.pose}" if args.pose != "ir" else "") \
         + (f"_low_o{args.orbit:g}" if args.low else "")
     if args.frame_cols or args.frame_rows:
         name += "_c{}-{}_r{}-{}".format(*(args.frame_cols or ("", "")), *(args.frame_rows or ("", "")))

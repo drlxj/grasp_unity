@@ -39,8 +39,8 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_grasps as rg  # noqa: E402
 from preview_camera_path import set_video_output  # noqa: E402
-
-SURFACE_HEX = "#fcfcfb"  # org_style.SURFACE
+from org_style import (BONE_HEX, GHOST_HEX, GHOST_SCALE, JOINT_HEX, OBJECT_HEX,  # noqa: E402
+                       OFFSET_MAX_CM, OFFSET_RAMP, SURFACE)
 
 BEATS = dict(move=(1.0, 3.0), solid=(1.5, 3.0), ghost_in=(1.0, 1.5), light=(3.0, 4.0), end=6.0)
 OBJECT_GHOST_ALPHA = 0.18  # the object out of reach: there, but not yet to be touched
@@ -48,7 +48,7 @@ RESIDUAL_ALPHA = 0.55      # the out-of-reach gesture left behind
 GLOW_STRENGTH = 6.0        # emission at the joint that moved most
 # Glow follows (offset / this hand's largest)^3: a joint that moved 70% as far as the
 # furthest glows a third as bright, one at half an eighth. Relative, not on the ramp's
-# absolute scale, which tops out at offset_max_cm and would light every joint of a hand
+# absolute scale, which tops out at OFFSET_MAX_CM and would light every joint of a hand
 # that moved a lot.
 GLOW_POWER = 3.0
 CAMERA = dict(orbit=(25.0, 50.0), elevation=22.0, fov=40.0, margin=1.15)
@@ -61,7 +61,7 @@ def page_world(scene):
     tree = scene.world.node_tree
     light = tree.nodes["Background"]
     page = tree.nodes.new("ShaderNodeBackground")
-    page.inputs["Color"].default_value = rg.hex_to_linear(SURFACE_HEX)
+    page.inputs["Color"].default_value = rg.hex_to_linear(SURFACE)
     path = tree.nodes.new("ShaderNodeLightPath")
     mix = tree.nodes.new("ShaderNodeMixShader")
     tree.links.new(path.outputs["Is Camera Ray"], mix.inputs[0])
@@ -101,7 +101,7 @@ def lighting_joints():
     'tint' attribute (the offset ramp) as base colour and as emission, at a strength of
     GLOW_STRENGTH times the vertex's 'glow' attribute.
     """
-    mat = rg.material("JointLit", rg.JOINT_HEX, 0.3)
+    mat = rg.material("JointLit", JOINT_HEX, 0.3)
     tree = mat.node_tree
     bsdf = tree.nodes["Principled BSDF"]
     lit = object_attr(tree, "lit")
@@ -114,7 +114,7 @@ def lighting_joints():
     # The Mix node keeps a socket of each type under one name; take the colour ones.
     a, b = (next(s for s in base.inputs if s.name == n and s.type == "RGBA") for n in ("A", "B"))
     result = next(s for s in base.outputs if s.type == "RGBA")
-    a.default_value = rg.hex_to_linear(rg.JOINT_HEX)
+    a.default_value = rg.hex_to_linear(JOINT_HEX)
     tree.links.new(lit, base.inputs["Factor"])
     tree.links.new(tint.outputs["Color"], b)
     tree.links.new(result, bsdf.inputs["Base Color"])
@@ -146,7 +146,7 @@ def moving_hand(cell, spec, mats):
         bpy.data.meshes.remove(target)
         if kind == "sphere":
             n = len(rg.template("sphere")[0])
-            ramp = [rg.ramp_color(spec["offset_ramp"], cm / spec["offset_max_cm"]) for cm in cell["offset_cm"]]
+            ramp = [rg.ramp_color(OFFSET_RAMP, cm / OFFSET_MAX_CM) for cm in cell["offset_cm"]]
             glow = [(cm / max(cell["offset_cm"])) ** GLOW_POWER for cm in cell["offset_cm"]]
             mesh.color_attributes.new("tint", "FLOAT_COLOR", "POINT").data.foreach_set(
                 "color", np.repeat(np.asarray(ramp, np.float32), n, axis=0).ravel())
@@ -161,9 +161,8 @@ def moving_hand(cell, spec, mats):
 
 def residual_hand(cell, spec, mats):
     """The out-of-reach gesture left behind: thin, as row_pose_gap's ghost, and fading in."""
-    scale = spec["ghost"]["scale"]
-    return rg.add_skeleton(cell["hand_oor"], spec["skeleton"], spec["joint_radius"] * scale,
-                           spec["bone_radius"] * scale, mats["residual"], mats["residual"])
+    return rg.add_skeleton(cell["hand_oor"], spec["skeleton"], spec["joint_radius"] * GHOST_SCALE,
+                           spec["bone_radius"] * GHOST_SCALE, mats["residual"], mats["residual"])
 
 
 def find_cell(spec, object_name, row):
@@ -200,9 +199,9 @@ def main():
 
     scene = rg.reset_scene(args.samples)
     page_world(scene)
-    mats = dict(obj=fading("ObjectGhost", rg.OBJECT_HEX, 0.55, "solid", OBJECT_GHOST_ALPHA, 1.0),
-                joint=lighting_joints(), bone=rg.material("Bone", rg.BONE_HEX, 0.35),
-                residual=fading("Residual", spec["ghost"]["hex"], 0.4, "fade", 0.0, RESIDUAL_ALPHA))
+    mats = dict(obj=fading("ObjectGhost", OBJECT_HEX, 0.55, "solid", OBJECT_GHOST_ALPHA, 1.0),
+                joint=lighting_joints(), bone=rg.material("Bone", BONE_HEX, 0.35),
+                residual=fading("Residual", GHOST_HEX, 0.4, "fade", 0.0, RESIDUAL_ALPHA))
     obj = rg.add_object(args.scenes / f"{column['object']}.npz", cell["obj_rot"], cell["obj_trans"], mats["obj"])
     hand = moving_hand(cell, spec, mats)
     residual = residual_hand(cell, spec, mats)

@@ -3,9 +3,9 @@
 Visualize one trial from dataset/ORG_dataset (hand skeleton + object) with aitviewer.
 Uses the full aitviewer UI (Scene, Playback, etc.).
 
-Usage: python visualize_collected_data.py [user_id] [object_name] [options]
-  e.g. python visualize_collected_data.py s1 bowl
-       python visualize_collected_data.py s1 teapot --json-idx 1 --trial 2
+Usage (from visualization/): python tools/visualize_collected_data.py [user_id] [object_name] [options]
+  e.g. python tools/visualize_collected_data.py s1 bowl
+       python tools/visualize_collected_data.py s1 teapot --json-idx 1 --trial 2
 """
 import argparse
 import sys
@@ -13,25 +13,21 @@ from pathlib import Path
 
 import numpy as np
 
-# dataset_utils, aitviewer_utils and app/ live in model/, one level up. Anchored on this
-# file rather than the working directory, so the script runs from anywhere.
-MODEL_DIR = Path(__file__).resolve().parents[1]
-if str(MODEL_DIR) not in sys.path:
-    sys.path.insert(0, str(MODEL_DIR))
+# Anchored on this file rather than the working directory, so the script runs from
+# anywhere; importing paths also puts model/ (dataset_utils, aitviewer_utils, app/) on
+# sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import ORG_DATASET  # noqa: E402
 
-from aitviewer_utils import (build_trial_renderables, cast_shadow_from_camera_side,
+from aitviewer_utils import (build_trial_renderables, cast_shadow_from_camera_side,  # noqa: E402
                              connect_window_events, frame_camera, place_floor)
-from dataset_utils import load_object_sources, load_trial
-from org_style import BONE_RGBA, JOINT_RGBA, VERDICT_RGBA, verdict_of
-
-ORG_DATASET = MODEL_DIR.parent / "dataset" / "ORG_dataset"
+from dataset_utils import load_object_sources, load_trial  # noqa: E402
+from org_style import (BONE_RADIUS, BONE_RGBA, JOINT_RADIUS, JOINT_RGBA, VERDICT_RGBA,  # noqa: E402
+                       verdict_of)
 
 # aitvconfig.yaml only applies when the cwd happens to be model/, so pin the
 # window backend here instead. PyQt6 avoids the PyQt5 resize/_ctx bug on Windows.
 DEFAULT_WINDOW_TYPE = "pyqt6"
-
-JOINT_RADIUS = 0.0065
-BONE_RADIUS = 0.0038
 
 # What each verdict (org_style.verdict_of) is called when a trial is described.
 VERDICT_DESCRIPTIONS = {

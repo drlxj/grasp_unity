@@ -17,7 +17,7 @@ much of the gap is the whole hand turning, not the fingers changing shape.
 Only trials that reached the in-reach phase have both keyframes: every target trial
 (trial 0), plus the replacements the participant accepted out of reach.
 
-Usage: python compute_pose_offsets.py [--out outputs/org_dataset/pose_offsets.csv]
+Usage (from visualization/): python core/compute_pose_offsets.py [--out outputs/org_dataset/pose_offsets.csv]
 """
 import argparse
 import csv
@@ -29,10 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
-# This file lives in model/visualization/; outputs stay in model/outputs/.
-MODEL_DIR = Path(__file__).resolve().parents[1]
-ORG_DATASET = MODEL_DIR.parent / "dataset" / "ORG_dataset"
-DEFAULT_OUT = MODEL_DIR / "outputs" / "org_dataset" / "pose_offsets.csv"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import MODEL_DIR, ORG_DATASET, OFFSETS_CSV as DEFAULT_OUT  # noqa: E402
 
 # The 20 non-wrist joints in the dataset's order (dataset_utils.HAND_SKELETON_LINES):
 # four per finger, base to tip, so <finger>4 is the fingertip.

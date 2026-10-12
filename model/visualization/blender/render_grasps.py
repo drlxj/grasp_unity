@@ -4,7 +4,7 @@ one floor and photographed together.
 
 Runs inside Blender, not the grasping env:
   blender -b --factory-startup --python render_grasps.py -- --scenes <dir> --out <dir>
-          [--width 4000] [--samples 128] [--hand skeleton|skin] [--fov 20]
+          [--width 4000] [--samples 128] [--fov 20]
           [--rows level|packed] [--frame-cols 0 11] [--frame-rows 0 10] [--save-blend]
           [--elevation 15] [--orbit 35] [--aspect 1.7778] [--first-row near|far]
           [--pose ir|oor|both]
@@ -19,9 +19,11 @@ shadow-catching floor. The camera frames the whole stage, or with --frame-cols a
 
 Each cell holds its trial's in-reach grasp, or with --pose oor the out-of-reach gesture
 made before it, wrist on the same wrist; --pose both draws the out-of-reach hand as a
-thin ghost under the in-reach one, each in-reach joint tinted by how far it moved, as
-render_showcase_rows.row_pose_gap does. Cells are laid out to clear both postures, so
-the three show every cell in the same place.
+thin ghost under the in-reach one, each in-reach joint tinted by how far it moved. Cells
+are laid out to clear both postures, so the three show every cell in the same place.
+
+The look (colours, the ghost, the offset ramp) comes from org_style, which this imports
+from visualization/ -- it needs nothing Blender lacks.
 
 The grid is always square to the viewing azimuth the cells were chosen for, so every
 object faces its row the same way. The camera's own elevation sets how far apart the
@@ -46,15 +48,13 @@ import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from org_style import (BONE_HEX, GHOST_HEX, GHOST_SCALE, JOINT_HEX, OBJECT_HEX,  # noqa: E402
+                       OFFSET_MAX_CM, OFFSET_RAMP)
+
 # The dataset is y-up, Blender z-up: a quarter turn about x, (x, y, z) -> (x, -z, y).
 # Every position that enters the scene goes through this, and nothing else changes axes.
 Y_UP_TO_Z_UP = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-
-# Paper colours, as sRGB hex. The skeleton keeps org_style's one grey family: dark bones,
-# lighter joints, no hue of its own. The object is the figure's neutral warm grey.
-OBJECT_HEX = "#c4c0b8"
-BONE_HEX = "#3a3f47"
-JOINT_HEX = "#8d96a3"
 
 # The stage. Gaps are on screen, in metres at the stage's depth, between the extents of
 # neighbouring cells; the floor is this far under the objects' common bottom.
@@ -318,108 +318,6 @@ def add_skeleton(hand, skeleton, joint_radius, bone_radius, joint_mat, bone_mat,
             link_mesh("Bones", instanced_mesh("Bones", "cylinder", cylinders), bone_mat)]
 
 
-# The skin: no MANO, just the 21 joints. Every bone becomes a metaball capsule, and
-# capsules blend where they meet, so the metacarpals (wrist to finger base), drawn
-# thick, fuse into a palm. Radii are the surface radii wanted, in metres, at the bone's
-# start; fingers taper towards the tip.
-FINGER_CHAINS = ((1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20))
-FINGER_RADIUS = {0: 0.0105, 1: 0.0092, 2: 0.0090, 3: 0.0085, 4: 0.0080}  # thumb .. pinky
-PALM_RADIUS = 0.0125
-FOREARM = (0.035, 0.018)  # length and radius of the stub behind the wrist
-TAPER = 0.85              # tip radius as a share of the finger's base radius
-# A low threshold against a high stiffness makes each element's field fall off fast
-# past its surface (it reaches 1.26 times the surface radius, against 1.74 at Blender's
-# defaults), so neighbouring fingers stay apart while bones meeting at a joint still
-# blend smoothly.
-METABALL_THRESHOLD, METABALL_STIFFNESS = 0.3, 6.0
-# Where the field of one element falls to the threshold, as a share of its radius.
-SURFACE_SHARE = math.sqrt(1.0 - (METABALL_THRESHOLD / METABALL_STIFFNESS) ** (1 / 3))
-# The bend tint: a joint's colour goes from the skin's to BEND_HEX as it bends from
-# straight to BEND_MAX_DEG. The tint is full on the skin over the joint and fades over
-# BEND_SPREAD beyond it; joint centres lie inside the finger, a finger's radius deep.
-SKIN_HEX = "#aab2bd"
-BEND_HEX = "#2f3540"
-BEND_MAX_DEG = 80.0
-BEND_SPREAD = 0.005
-
-
-def bend_angles(points):
-    """Degrees each joint is bent from straight, for the joints between two bones."""
-    angles = {}
-    for chain in FINGER_CHAINS:
-        full = (0, *chain)
-        for p, j, c in zip(full, full[1:], full[2:]):
-            a, b = (points[j] - points[p]).normalized(), (points[c] - points[j]).normalized()
-            angles[j] = math.degrees(a.angle(b))
-    return angles
-
-
-def add_skin(hand, mat, resolution=0.0008):
-    """The hand as one smooth mesh, with a 'bend' colour attribute darkening bent joints."""
-    points = [Y_UP_TO_Z_UP @ Vector(p) for p in hand]
-    ball = bpy.data.metaballs.new("Skin")
-    ball.resolution = ball.render_resolution = resolution
-    ball.threshold = METABALL_THRESHOLD
-
-    def capsule(a, b, radius):
-        axis = b - a
-        el = ball.elements.new(type="CAPSULE")
-        el.co = (a + b) / 2
-        el.size_x = axis.length / 2
-        el.radius = radius / SURFACE_SHARE
-        el.stiffness = METABALL_STIFFNESS
-        el.rotation = axis.to_track_quat("X", "Z")
-
-    wrist = points[0]
-    for f, chain in enumerate(FINGER_CHAINS):
-        base = FINGER_RADIUS[f]
-        # The thumb's first bone is its metacarpal, inside the palm; the fingers' first
-        # bone runs from the wrist to the knuckle, and is the palm.
-        capsule(wrist, points[chain[0]], PALM_RADIUS if f else base * 1.15)
-        for k, (a, b) in enumerate(zip(chain, chain[1:])):
-            capsule(points[a], points[b], base * (1 - (1 - TAPER) * k / 2))
-    for a, b in ((5, 9), (9, 13), (13, 17)):  # across the knuckles, to close the palm
-        capsule(points[a], points[b], PALM_RADIUS * 0.8)
-    back = (wrist - points[9]).normalized()
-    capsule(wrist, wrist + back * FOREARM[0], FOREARM[1])
-
-    # Metaball objects of one name family all fuse into one surface, so each hand is
-    # turned into a mesh and its metaball removed before the next is made.
-    obj = bpy.data.objects.new("SkinBalls", ball)
-    bpy.context.scene.collection.objects.link(obj)
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph))
-    bpy.data.objects.remove(obj)
-    bpy.data.metaballs.remove(ball)
-
-    # Tint each vertex by its nearest bent joints, weighted by distance.
-    angles = bend_angles(points)
-    skin, bend = np.array(hex_to_linear(SKIN_HEX)), np.array(hex_to_linear(BEND_HEX))
-    co = np.empty(len(mesh.vertices) * 3)
-    mesh.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    amount = np.zeros(len(co))
-    depth = {j: FINGER_RADIUS[f] for f, chain in enumerate(FINGER_CHAINS) for j in chain}
-    for j, deg in angles.items():
-        beyond = np.maximum(np.linalg.norm(co - np.array(points[j]), axis=1) - depth[j], 0.0)
-        weight = np.exp(-beyond ** 2 / (2 * BEND_SPREAD ** 2))
-        amount = np.maximum(amount, min(deg / BEND_MAX_DEG, 1.0) * weight)
-    colors = skin + (bend - skin) * amount[:, None]
-    attr = mesh.color_attributes.new("bend", "FLOAT_COLOR", "POINT")
-    attr.data.foreach_set("color", colors.astype(np.float32).ravel())
-    return [link_mesh("Skin", mesh, mat)]
-
-
-def skin_material():
-    """Base colour read from the 'bend' attribute."""
-    mat = material("Skin", SKIN_HEX, 0.45, 0.4)
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    attr = nodes.new("ShaderNodeAttribute")
-    attr.attribute_name = "bend"
-    links.new(attr.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
-    return mat
-
-
 # --------------------------------------------------------------------------- stage
 
 def skeleton_points(hand, skeleton, per_bone=4):
@@ -430,7 +328,7 @@ def skeleton_points(hand, skeleton, per_bone=4):
     return (p[a] + s * (p[b] - p[a])).reshape(-1, 3)
 
 
-def build_cell(name, spec, column, cell, scenes, mats, hand_mode, pose):
+def build_cell(name, spec, column, cell, scenes, mats, pose):
     """
     One cell at the origin, parented to an empty that places it on the stage. Its object
     is lifted so its bottom is at z = 0. Returns (empty, world vertices before placing),
@@ -438,13 +336,10 @@ def build_cell(name, spec, column, cell, scenes, mats, hand_mode, pose):
     """
     obj = add_object(scenes / f"{column['object']}.npz", cell["obj_rot"], cell["obj_trans"], mats["obj"])
     shown = cell["hand_oor"] if pose == "oor" else cell["hand"]
-    if hand_mode == "skin":
-        hand = add_skin(shown, mats["skin"])
-    elif pose == "both":
-        ghost = spec["ghost"]["scale"]
-        tints = [ramp_color(spec["offset_ramp"], cm / spec["offset_max_cm"]) for cm in cell["offset_cm"]]
-        hand = add_skeleton(cell["hand_oor"], spec["skeleton"], spec["joint_radius"] * ghost,
-                            spec["bone_radius"] * ghost, mats["ghost"], mats["ghost"])
+    if pose == "both":
+        tints = [ramp_color(OFFSET_RAMP, cm / OFFSET_MAX_CM) for cm in cell["offset_cm"]]
+        hand = add_skeleton(cell["hand_oor"], spec["skeleton"], spec["joint_radius"] * GHOST_SCALE,
+                            spec["bone_radius"] * GHOST_SCALE, mats["ghost"], mats["ghost"])
         hand += add_skeleton(cell["hand"], spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
                              mats["tint"], mats["bone"], joint_colors=tints)
     else:
@@ -575,7 +470,6 @@ def parse_args():
     p.add_argument("--samples", type=int, default=128)
     p.add_argument("--fov", type=float, default=20.0,
                    help="vertical field of view in degrees; smaller flattens the perspective")
-    p.add_argument("--hand", choices=("skeleton", "skin"), default="skeleton")
     p.add_argument("--rows", choices=("level", "packed"), default="level",
                    help="rows straight across the stage, or each column packed on its own")
     p.add_argument("--frame-cols", nargs=2, type=int, metavar=("START", "END"))
@@ -606,8 +500,7 @@ def main():
 
     scene = reset_scene(args.samples)
     mats = dict(obj=material("Object", OBJECT_HEX, 0.55, 0.3), bone=material("Bone", BONE_HEX, 0.35),
-                joint=material("Joint", JOINT_HEX, 0.3), skin=skin_material(), tint=tint_material(),
-                ghost=material("Ghost", spec.get("ghost", {}).get("hex", JOINT_HEX), 0.4))
+                joint=material("Joint", JOINT_HEX, 0.3), tint=tint_material(), ghost=material("Ghost", GHOST_HEX, 0.4))
     azimuth = spec["camera"]["azimuth"]
     elevation = spec["camera"]["elevation"] if args.elevation is None else args.elevation
     grid_view = direction(azimuth, elevation)  # the grid is laid out square to this
@@ -620,7 +513,7 @@ def main():
         grid.append([])
         for cell in column["cells"]:
             empty, points = build_cell(f"{column['object']}_{cell['row']}", spec, column, cell,
-                                       args.scenes, mats, args.hand, args.pose)
+                                       args.scenes, mats, args.pose)
             empties[-1].append(empty)
             grid[-1].append(points)
         print(f"BUILT {column['object']} ({elapsed()})", flush=True)
