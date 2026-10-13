@@ -36,7 +36,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import render_grasps as rg  # noqa: E402  (only its helpers; its main() is not run)
+from bl_common import direction, hex_to_linear, look_at, script_args, video_args, write_output  # noqa: E402
 from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX, SURFACE  # noqa: E402
 
 TARGET_Z = 0.08        # height looked at over a cell: about the middle of a grasp
@@ -134,38 +134,21 @@ def setup_look(scene):
     shading.show_cavity = False
     scene.display.render_aa = "8"
     scene.display.light_direction = (-0.4, 0.3, 0.87)
-    surface = rg.hex_to_linear(SURFACE)
+    surface = hex_to_linear(SURFACE)
     scene.world.color = surface[:3]
     for name, hex_color in (("Object", OBJECT_HEX), ("Bone", BONE_HEX), ("Joint", JOINT_HEX)):
         if name in bpy.data.materials:
-            bpy.data.materials[name].diffuse_color = rg.hex_to_linear(hex_color)
+            bpy.data.materials[name].diffuse_color = hex_to_linear(hex_color)
     # Workbench's studio light greys a level floor; the stills have none, only its
     # shadows, so here the cells float on the page as they do there.
     bpy.data.objects["Floor"].hide_render = True
     scene.view_settings.view_transform = "Standard"
 
 
-def set_video_output(scene, path, fps):
-    scene.render.fps = fps
-    settings = scene.render.image_settings
-    if hasattr(settings, "media_type"):  # Blender 5: video is a media type of its own
-        settings.media_type = "VIDEO"
-    settings.file_format = "FFMPEG"
-    scene.render.ffmpeg.format = "MPEG4"
-    scene.render.ffmpeg.codec = "H264"
-    scene.render.ffmpeg.constant_rate_factor = "HIGH"
-    scene.render.filepath = str(path)
-
-
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--scenes", type=Path, required=True)
-    p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--width", type=int, default=960)
-    p.add_argument("--fps", type=int, default=24)
-    p.add_argument("--stills", nargs="+", type=float, help="render only these seconds, as PNGs")
-    args = p.parse_args(argv)
+    args = script_args(video_args(p, width=960))
     # Blender resolves relative output paths against neither the shell's directory nor
     # this script's (render_grasps.main), so make them absolute here.
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
@@ -188,27 +171,15 @@ def main():
     camera.data.clip_end = 2000.0
     times = np.arange(round(duration * args.fps) + 1) / args.fps
     for frame, (target, orbit, elevation, distance, fov) in enumerate(camera_poses(key_list, times), start=1):
-        view = rg.direction(stage.azimuth + orbit, elevation)
-        rg.look_at(camera, Vector(target) + view * distance, Vector(target))
+        view = direction(stage.azimuth + orbit, elevation)
+        look_at(camera, Vector(target) + view * distance, Vector(target))
         camera.data.angle_y = math.radians(fov)
         for path in ("location", "rotation_euler"):
             camera.keyframe_insert(path, frame=frame)
         camera.data.keyframe_insert("lens", frame=frame)
     scene.frame_start, scene.frame_end = 1, len(times)
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    if args.stills:
-        for t in args.stills:
-            scene.frame_set(round(t * args.fps) + 1)
-            scene.render.filepath = str(args.out.with_name(f"{args.out.stem}_t{t:05.1f}.png"))
-            bpy.ops.render.render(write_still=True)
-            print(f"STILL t={t:g}s", flush=True)
-    else:
-        set_video_output(scene, args.out.resolve(), args.fps)
-        bpy.ops.render.render(animation=True)
-        print(f"RENDERED {len(times)} frames -> {args.out}", flush=True)
-        # The stage with the path keyed on its camera, to scrub or adjust by hand.
-        bpy.ops.wm.save_as_mainfile(filepath=str(args.out.with_suffix(".blend").resolve()), compress=True)
+    write_output(scene, args.out, args.fps, args.stills, "{stem}_t{t:05.1f}.png")
 
 
 if __name__ == "__main__":

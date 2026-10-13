@@ -42,291 +42,29 @@ import sys
 import time
 from pathlib import Path
 
-import bmesh
 import bpy
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bl_common import (FLOOR_DROP, add_floor, add_lights, add_object, direction, fit_camera,  # noqa: E402
+                       look_at, material, ramp_color, reset_scene, screen_axes, script_args,
+                       world_verts)
+from bl_hand import add_skeleton, skeleton_points, tint_material  # noqa: E402
 from org_style import (BONE_HEX, GHOST_HEX, GHOST_SCALE, JOINT_HEX, OBJECT_HEX,  # noqa: E402
                        OFFSET_MAX_CM, OFFSET_RAMP)
 
-# The dataset is y-up, Blender z-up: a quarter turn about x, (x, y, z) -> (x, -z, y).
-# Every position that enters the scene goes through this, and nothing else changes axes.
-Y_UP_TO_Z_UP = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-
 # The stage. Gaps are on screen, in metres at the stage's depth, between the extents of
-# neighbouring cells; the floor is this far under the objects' common bottom.
+# neighbouring cells.
 COLUMN_GAP = 0.03
 ROW_GAP = 0.03
-FLOOR_DROP = 0.15
-SAFE_AREA = 0.96
 SKYLINE_BIN = 0.01  # strip width for comparing silhouettes, in metres on screen
 CLUSTER_GAP = 0.12  # added between two columns from different clusters
 LAYOUT_POINTS = 4000  # at most this many vertices of a cell are used to lay it out
 
-# Sun lights, so every cell on the stage is lit the same. (azimuth offset from the
-# camera, elevation, strength in W/m2, angular diameter in degrees, casts shadows). The
-# key comes from the upper left of the picture, the usual reading direction for light,
-# and high. Only the key and the world cast shadows: the rim light stands behind the
-# stage, low, and would drag long shadows towards the viewer. The key's 2 W/m2 plus the
-# world's pi * strength make a face turned to it bright, not white.
-LIGHTS = {
-    "key": dict(azimuth=-50.0, elevation=72.0, strength=2.0, angle=12.0, shadow=True),
-    "fill": dict(azimuth=70.0, elevation=30.0, strength=0.5, angle=30.0, shadow=False),
-    "rim": dict(azimuth=175.0, elevation=40.0, strength=0.8, angle=20.0, shadow=False),
-}
-WORLD_STRENGTH = 0.18
-
-
-def hex_to_linear(hex_color):
-    """'#rrggbb' in sRGB to linear RGBA, which is what Blender's colour inputs take."""
-    def lin(c):
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    return (*(lin(int(hex_color[i:i + 2], 16) / 255) for i in (1, 3, 5)), 1.0)
-
-
-def direction(azimuth_deg, elevation_deg):
-    """aitviewer_utils.camera_direction, in Blender's axes."""
-    az, el = math.radians(azimuth_deg), math.radians(elevation_deg)
-    return Y_UP_TO_Z_UP @ Vector((math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)))
-
-
-def look_at(obj, position, target=Vector((0, 0, 0))):
-    obj.location = position
-    obj.rotation_euler = (target - position).to_track_quat("-Z", "Y").to_euler()
-
-
-def screen_axes(view):
-    """Right and up on screen for a camera looking back along `view`, as numpy arrays."""
-    right = Vector((0, 0, 1)).cross(view).normalized()
-    return np.array(right), np.array(view.cross(right))
-
-
-# --------------------------------------------------------------------------- setup
-
-def reset_scene(samples):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    for backend in ("OPTIX", "CUDA"):
-        try:
-            prefs.compute_device_type = backend
-            prefs.get_devices()
-            if any(d.type == backend for d in prefs.devices):
-                for d in prefs.devices:
-                    d.use = d.type == backend
-                scene.cycles.device = "GPU"
-                break
-        except TypeError:
-            continue
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    scene.render.film_transparent = True
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    # Standard, not AgX/Filmic: the paper colours should come back as the colours given.
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "None"
-
-    world = bpy.data.worlds.new("World")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = WORLD_STRENGTH
-    scene.world = world
-    return scene
-
-
-def material(name, hex_color, roughness, specular=0.5):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = hex_to_linear(hex_color)
-    bsdf.inputs["Roughness"].default_value = roughness
-    bsdf.inputs["Specular IOR Level"].default_value = specular
-    return mat
-
-
-def add_lights(camera_azimuth):
-    """The three suns, each placed by its angle from the camera's azimuth."""
-    for name, spec in LIGHTS.items():
-        light = bpy.data.lights.new(name, "SUN")
-        light.energy = spec["strength"]
-        light.angle = math.radians(spec["angle"])
-        light.use_shadow = spec["shadow"]
-        obj = bpy.data.objects.new(name, light)
-        bpy.context.scene.collection.objects.link(obj)
-        look_at(obj, direction(camera_azimuth + spec["azimuth"], spec["elevation"]))
-
-
-def add_floor(height, centre):
-    """A shadow catcher: invisible itself, it leaves only the shadows in the alpha."""
-    bpy.ops.mesh.primitive_plane_add(size=400.0, location=(centre[0], centre[1], height))
-    floor = bpy.context.active_object
-    floor.name = "Floor"
-    floor.is_shadow_catcher = True
-    return floor
-
-
-# --------------------------------------------------------------------------- meshes
-
-def link_mesh(name, mesh_or_bm, mat, smooth=True):
-    if isinstance(mesh_or_bm, bmesh.types.BMesh):
-        mesh = bpy.data.meshes.new(name)
-        mesh_or_bm.to_mesh(mesh)
-        mesh_or_bm.free()
-    else:
-        mesh = mesh_or_bm
-    mesh.materials.append(mat)
-    if smooth:
-        mesh.shade_smooth()  # not a Python loop over faces: a stage holds ~20M of them
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    return obj
-
-
-def world_verts(obj):
-    """An object's vertices in world space, (N, 3)."""
-    co = np.empty(len(obj.data.vertices) * 3)
-    obj.data.vertices.foreach_get("co", co)
-    m = np.array(obj.matrix_world)
-    return co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
-
-
-_MESHES = {}
-
-
-def add_object(npz_path, rot, trans, mat):
-    """The object, placed. Every cell of one object shares one mesh (Cycles instances it)."""
-    if npz_path.stem not in _MESHES:
-        data = np.load(npz_path)
-        mesh = bpy.data.meshes.new(npz_path.stem)
-        mesh.from_pydata(data["verts"].tolist(), [], data["faces"].tolist())
-        mesh.validate()
-        mesh.shade_smooth()
-        mesh.set_sharp_from_angle(angle=math.radians(35))
-        mesh.materials.append(mat)
-        _MESHES[npz_path.stem] = mesh
-    obj = bpy.data.objects.new(npz_path.stem, _MESHES[npz_path.stem])
-    bpy.context.scene.collection.objects.link(obj)
-    placement = Matrix.Identity(4)
-    for i in range(3):
-        placement[i][3] = trans[i]
-        for j in range(3):
-            placement[i][j] = rot[i][j]
-    obj.matrix_world = Y_UP_TO_Z_UP.to_4x4() @ placement
-    return obj
-
-
-_TEMPLATES = {}
-
-
-def template(kind):
-    """
-    A unit sphere or a unit cylinder (radius 1, height 1 along z, centred), as vertices
-    (n, 3), flat face indices and face sizes. Built once with bmesh and then copied with
-    numpy: bmesh's own create ops slow down as the mesh they add to grows, and a stage
-    needs ~70,000 of them.
-    """
-    if kind not in _TEMPLATES:
-        bm = bmesh.new()
-        if kind == "sphere":
-            bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=1.0)
-        else:
-            bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=1.0, radius2=1.0, depth=1.0)
-        verts = np.array([v.co for v in bm.verts])
-        faces = [[v.index for v in f.verts] for f in bm.faces]
-        bm.free()
-        _TEMPLATES[kind] = (verts, np.concatenate(faces), np.array([len(f) for f in faces]))
-    return _TEMPLATES[kind]
-
-
-def instanced_mesh(name, kind, transforms):
-    """One mesh holding a copy of the template under each 4x4 transform."""
-    verts, loops, sizes = template(kind)
-    transforms = np.asarray(transforms)
-    co = np.einsum("kij,nj->kni", transforms[:, :3, :3], verts) + transforms[:, None, :3, 3]
-    n = len(transforms)
-    loops = (loops[None] + len(verts) * np.arange(n)[:, None]).ravel()
-    sizes = np.tile(sizes, n)
-
-    mesh = bpy.data.meshes.new(name)
-    mesh.vertices.add(n * len(verts))
-    mesh.vertices.foreach_set("co", co.ravel())
-    mesh.loops.add(len(loops))
-    mesh.loops.foreach_set("vertex_index", loops.astype(np.int32))
-    mesh.polygons.add(len(sizes))
-    mesh.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(sizes)[:-1]]).astype(np.int32))
-    mesh.update(calc_edges=True)
-    return mesh
-
-
-def ramp_color(ramp, value):
-    """
-    Linear RGBA at `value` (0..1) along sRGB hex stops spread evenly, blended in sRGB as
-    matplotlib's LinearSegmentedColormap.from_list blends them.
-    """
-    stops = np.array([[int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)] for h in ramp])
-    x = min(max(value, 0.0), 1.0) * (len(stops) - 1)
-    k = min(int(x), len(stops) - 2)
-    srgb = stops[k] + (stops[k + 1] - stops[k]) * (x - k)
-    return hex_to_linear("#" + "".join(f"{round(c * 255):02x}" for c in srgb))
-
-
-def tint_material():
-    """Base colour read from each vertex's 'tint' attribute."""
-    mat = material("JointTint", JOINT_HEX, 0.3)
-    nodes = mat.node_tree.nodes
-    attr = nodes.new("ShaderNodeAttribute")
-    attr.attribute_name = "tint"
-    mat.node_tree.links.new(attr.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
-    return mat
-
-
-def skeleton_transforms(hand, skeleton, joint_radius, bone_radius):
-    """
-    The 4x4 transforms placing the unit sphere at each joint and the unit cylinder along
-    each bone, in Blender's axes. Two postures of one hand give meshes that match vertex
-    for vertex, so one can be a shape key of the other.
-    """
-    points = [Y_UP_TO_Z_UP @ Vector(p) for p in hand]
-    spheres = [np.array(Matrix.Translation(p) @ Matrix.Scale(joint_radius, 4)) for p in points]
-    cylinders = []
-    for a, b in skeleton:
-        pa, pb = points[a], points[b]
-        axis = pb - pa
-        scale = Matrix.Diagonal((bone_radius, bone_radius, axis.length, 1.0))
-        orient = axis.to_track_quat("Z", "Y").to_matrix().to_4x4()
-        cylinders.append(np.array(Matrix.Translation((pa + pb) / 2) @ orient @ scale))
-    return spheres, cylinders
-
-
-def add_skeleton(hand, skeleton, joint_radius, bone_radius, joint_mat, bone_mat, joint_colors=None):
-    """
-    Spheres at the joints and cylinders along the bones, one mesh each. With
-    joint_colors, (21, 4) linear RGBA, each sphere is painted its joint's colour, for a
-    material that reads the 'tint' attribute.
-    """
-    spheres, cylinders = skeleton_transforms(hand, skeleton, joint_radius, bone_radius)
-    joints = instanced_mesh("Joints", "sphere", spheres)
-    if joint_colors is not None:
-        per_vertex = np.repeat(np.asarray(joint_colors, dtype=np.float32), len(template("sphere")[0]), axis=0)
-        joints.color_attributes.new("tint", "FLOAT_COLOR", "POINT").data.foreach_set("color", per_vertex.ravel())
-    return [link_mesh("Joints", joints, joint_mat),
-            link_mesh("Bones", instanced_mesh("Bones", "cylinder", cylinders), bone_mat)]
-
 
 # --------------------------------------------------------------------------- stage
-
-def skeleton_points(hand, skeleton, per_bone=4):
-    """Points along a hand's bones, joints included, in Blender's axes: (N, 3)."""
-    p = np.array(hand) @ np.array(Y_UP_TO_Z_UP).T
-    s = np.linspace(0.0, 1.0, per_bone + 1)[:, None, None]
-    a, b = (list(ends) for ends in zip(*skeleton))
-    return (p[a] + s * (p[b] - p[a])).reshape(-1, 3)
-
 
 def build_cell(name, spec, column, cell, scenes, mats, pose):
     """
@@ -442,27 +180,9 @@ def lay_out(grid, clusters, view, elevation_deg, level_rows, near_first):
     return offsets, centres, top
 
 
-def fit_camera(points, view, fov_deg, aspect):
-    """
-    aitviewer_utils.fit_distance around the points' centre on screen: where along `view`
-    a camera with this vertical field of view must stand to hold every point.
-    """
-    right, up = screen_axes(view)
-    v = np.array(view)
-    target = right * (points @ right).min() / 2 + right * (points @ right).max() / 2 \
-        + up * (points @ up).min() / 2 + up * (points @ up).max() / 2 + v * (points @ v).mean()
-    q = points - target
-    tan_v = math.tan(math.radians(fov_deg) / 2) * SAFE_AREA
-    tan_h = tan_v * aspect
-    along = q @ v
-    distance = max(float(np.max(along + np.abs(q @ up) / tan_v)), float(np.max(along + np.abs(q @ right) / tan_h)))
-    return Vector(target), distance
-
-
 # --------------------------------------------------------------------------- main
 
 def parse_args():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--scenes", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -482,7 +202,7 @@ def parse_args():
     p.add_argument("--first-row", choices=("far", "near"), default="far")
     p.add_argument("--pose", choices=("ir", "oor", "both"), default="ir",
                    help="the in-reach grasp, the out-of-reach gesture, or both, wrist on wrist")
-    return p.parse_args(argv)
+    return script_args(p)
 
 
 def main():

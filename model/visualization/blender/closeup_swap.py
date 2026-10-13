@@ -26,7 +26,6 @@ wrist, by translation only, as the out-of-reach hand is.
 """
 import argparse
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -35,9 +34,10 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import render_grasps as rg  # noqa: E402
-from closeup_oor_to_ir import OBJECT_GHOST_ALPHA, object_attr, page_world  # noqa: E402
-from preview_camera_path import set_video_output  # noqa: E402
+from bl_common import (FLOOR_DROP, Y_UP_TO_Z_UP, add_floor, add_lights, add_object, color_socket,  # noqa: E402
+                       drift, hex_to_linear, material, new_camera, object_attr, page_world, reset_scene,
+                       script_args, video_args, world_verts, write_output)
+from bl_hand import OBJECT_GHOST_ALPHA, keyed_skeleton  # noqa: E402
 from org_style import BONE_HEX, INK, JOINT_HEX, OBJECT_HEX, VERDICT_HEX  # noqa: E402
 
 INTRO, OUTRO = 1.0, 1.0  # seconds of the cell as the grid shows it, before and after
@@ -55,16 +55,16 @@ def shown_material(name, hex_from, hex_to=None, roughness=0.55):
     0 .. 1), base colour from hex_from to hex_to as "tint" goes 0 .. 1 -- all three
     custom properties of the object.
     """
-    mat = rg.material(name, hex_from, roughness, 0.3)
+    mat = material(name, hex_from, roughness, 0.3)
     tree = mat.node_tree
     bsdf, out = tree.nodes["Principled BSDF"], tree.nodes["Material Output"]
     if hex_to:
         mix = tree.nodes.new("ShaderNodeMix")
         mix.data_type = "RGBA"
-        a, b = (next(s for s in mix.inputs if s.name == n and s.type == "RGBA") for n in ("A", "B"))
-        a.default_value, b.default_value = rg.hex_to_linear(hex_from), rg.hex_to_linear(hex_to)
+        a, b = color_socket(mix.inputs, "A"), color_socket(mix.inputs, "B")
+        a.default_value, b.default_value = hex_to_linear(hex_from), hex_to_linear(hex_to)
         tree.links.new(object_attr(tree, "tint"), mix.inputs["Factor"])
-        tree.links.new(next(s for s in mix.outputs if s.type == "RGBA"), bsdf.inputs["Base Color"])
+        tree.links.new(color_socket(mix.outputs, None), bsdf.inputs["Base Color"])
     solid = tree.nodes.new("ShaderNodeMapRange")
     solid.inputs["To Min"].default_value = OBJECT_GHOST_ALPHA
     tree.links.new(object_attr(tree, "solid"), solid.inputs["Value"])
@@ -87,7 +87,7 @@ def mark_material(hex_color):
     tree = mat.node_tree
     tree.nodes.remove(tree.nodes["Principled BSDF"])
     glow = tree.nodes.new("ShaderNodeEmission")
-    glow.inputs["Color"].default_value = rg.hex_to_linear(hex_color)
+    glow.inputs["Color"].default_value = hex_to_linear(hex_color)
     clear, mix = tree.nodes.new("ShaderNodeBsdfTransparent"), tree.nodes.new("ShaderNodeMixShader")
     tree.links.new(object_attr(tree, "shown"), mix.inputs[0])
     tree.links.new(clear.outputs[0], mix.inputs[1])
@@ -100,7 +100,7 @@ def mark_material(hex_color):
 
 def placed(npz, rot, trans, mat, lift):
     """An object at its cell pose, lifted with the cell, carrying its own material."""
-    obj = rg.add_object(npz, rot, trans, mat)
+    obj = add_object(npz, rot, trans, mat)
     obj.material_slots[0].link = "OBJECT"  # add_object gives it to the shared mesh
     obj.material_slots[0].material = mat
     obj.location.z += lift
@@ -112,26 +112,13 @@ def placed(npz, rot, trans, mat, lift):
 def standing(obj):
     """Lowered or raised so its bottom is on the cell's floor (z = 0), as the cell's object is."""
     bpy.context.view_layer.update()
-    obj.location.z -= rg.world_verts(obj)[:, 2].min()
+    obj.location.z -= world_verts(obj)[:, 2].min()
 
 
 def hand_with_keys(cell, spec, replacements, mats):
     """The cell's in-reach hand, with each replacement's frozen posture as a shape key."""
-    sk, jr, br = spec["skeleton"], spec["joint_radius"], spec["bone_radius"]
-    base = rg.skeleton_transforms(cell["hand"], sk, jr, br)
-    objs = []
-    for k, (kind, name, mat) in enumerate((("sphere", "Joints", mats["joint"]), ("cylinder", "Bones", mats["bone"]))):
-        obj = rg.link_mesh(name, rg.instanced_mesh(name, kind, base[k]), mat)
-        obj.shape_key_add(name="Cell")
-        for i, rep in enumerate(replacements):
-            if "hand" in rep:
-                target = rg.instanced_mesh("tmp", kind, rg.skeleton_transforms(rep["hand"], sk, jr, br)[k])
-                co = np.empty(len(target.vertices) * 3)
-                target.vertices.foreach_get("co", co)
-                bpy.data.meshes.remove(target)
-                obj.shape_key_add(name=f"rep{i}").data.foreach_set("co", co)
-        objs.append(obj)
-    return objs
+    postures = {f"rep{i}": rep["hand"] for i, rep in enumerate(replacements) if "hand" in rep}
+    return keyed_skeleton(cell["hand"], postures, spec, mats["joint"], mats["bone"], basis="Cell")
 
 
 def add_mark(text, hex_color, font, at, camera):
@@ -197,17 +184,12 @@ class Keys:
 
 
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--scenes", type=Path, required=True)
-    p.add_argument("--out", type=Path, required=True)
     p.add_argument("--swap", type=int, default=0, help="which of the scene's swap sessions")
     p.add_argument("--turn", type=float, default=5.0, help="seconds per replacement object")
-    p.add_argument("--width", type=int, default=1280)
     p.add_argument("--samples", type=int, default=32)
-    p.add_argument("--fps", type=int, default=24)
-    p.add_argument("--stills", nargs="+", type=float, help="render only these seconds, as PNGs")
-    args = p.parse_args(argv)
+    args = script_args(video_args(p, width=1280))
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
     spec = json.loads((args.scenes / "scene.json").read_text(encoding="utf-8"))
     swap = spec["swaps"][args.swap]
@@ -215,21 +197,19 @@ def main():
     column = next(c for c in spec["columns"] if c["object"] == swap["object"])
     cell = next(c for c in column["cells"] if c["row"] == swap["row"])
 
-    scene = rg.reset_scene(args.samples)
+    scene = reset_scene(args.samples)
     scene.cycles.transparent_max_bounces = 64  # ghosts seen through ghosts
     page_world(scene)
-    cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    mats = dict(joint=rg.material("Joint", JOINT_HEX, 0.3), bone=rg.material("Bone", BONE_HEX, 0.35))
-    own = rg.add_object(args.scenes / f"{swap['object']}.npz", cell["obj_rot"], cell["obj_trans"],
+    cam = new_camera(scene, CAMERA["fov"])
+    mats = dict(joint=material("Joint", JOINT_HEX, 0.3), bone=material("Bone", BONE_HEX, 0.35))
+    own = add_object(args.scenes / f"{swap['object']}.npz", cell["obj_rot"], cell["obj_trans"],
                         shown_material("Own", OBJECT_HEX))
-    lift = -rg.world_verts(own)[:, 2].min()
+    lift = -world_verts(own)[:, 2].min()
     own.location.z += lift
     hand = hand_with_keys(cell, spec, reps, mats)
     for o in hand:
         o.location.z += lift
-    rg.add_floor(-rg.FLOOR_DROP, (0.0, 0.0))
+    add_floor(-FLOOR_DROP, (0.0, 0.0))
 
     # Each replacement: one object, keyed from its far pose to its held one (if any).
     objs, poses = [], []
@@ -240,7 +220,7 @@ def main():
         far = (obj.location.copy(), obj.rotation_quaternion.copy())
         near = None
         if "obj_rot" in rep:
-            m = rg.Y_UP_TO_Z_UP.to_4x4() @ Matrix([[*r, t] for r, t in zip(rep["obj_rot"], rep["obj_trans"])] + [[0, 0, 0, 1]])
+            m = Y_UP_TO_Z_UP.to_4x4() @ Matrix([[*r, t] for r, t in zip(rep["obj_rot"], rep["obj_trans"])] + [[0, 0, 0, 1]])
             loc, rot, _ = m.decompose()
             loc.z += lift
             if rot.dot(far[1]) < 0:  # the short way round
@@ -252,13 +232,13 @@ def main():
 
     # Frame the cell, every replacement at both its poses, and the marks over them.
     bpy.context.view_layer.update()
-    points = [rg.world_verts(o) for o in (own, *hand)]
+    points = [world_verts(o) for o in (own, *hand)]
     for obj, (far, near) in zip(objs, poses):
         for pose in (far, near):
             if pose:
                 obj.location, obj.rotation_quaternion = pose
                 bpy.context.view_layer.update()
-                points.append(rg.world_verts(obj))
+                points.append(world_verts(obj))
     points = np.vstack(points)
     centre = (points.min(axis=0) + points.max(axis=0)) / 2
     mark_at = Vector((centre[0], centre[1], points[:, 2].max() + MARK["above"]))
@@ -295,39 +275,16 @@ def main():
 
     azimuth = spec["camera"]["azimuth"]
     aspect = 16 / 9
-    orbits = np.linspace(*CAMERA["orbit"], 9)
-    fits = [rg.fit_camera(points, rg.direction(azimuth + o, CAMERA["elevation"]), CAMERA["fov"], aspect)
-            for o in orbits]
-    target = Vector(np.mean([np.array(t) for t, _ in fits], axis=0))
-    distance = max(d for _, d in fits) * CAMERA["margin"]
-    cam.data.sensor_fit = "VERTICAL"
-    cam.data.angle_y = math.radians(CAMERA["fov"])
-    cam.data.clip_start = 0.01
     n = keys.frame(end)
-    for frame in range(1, n + 1):
-        s = (frame - 1) / (n - 1)
-        orbit = CAMERA["orbit"][0] + (CAMERA["orbit"][1] - CAMERA["orbit"][0]) * (3 * s * s - 2 * s ** 3)
-        rg.look_at(cam, target + rg.direction(azimuth + orbit, CAMERA["elevation"]) * distance, target)
-        cam.keyframe_insert("location", frame=frame)
-        cam.keyframe_insert("rotation_euler", frame=frame)
-    rg.add_lights(azimuth + float(np.mean(CAMERA["orbit"])))
+    distance = drift(cam, points, azimuth, CAMERA["orbit"], CAMERA["elevation"], CAMERA["fov"], aspect,
+                     CAMERA["margin"], n)
+    add_lights(azimuth + float(np.mean(CAMERA["orbit"])))
 
     scene.render.resolution_x, scene.render.resolution_y = args.width, round(args.width / aspect)
     scene.frame_start, scene.frame_end = 1, n
     print(f"SWAP {swap['object']} row {swap['row']}: {len(reps)} turns of {T:g}s, {end:.1f}s in all; "
           f"camera {distance:.2f} m away", flush=True)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    if args.stills:
-        for t in args.stills:
-            scene.frame_set(keys.frame(t))
-            scene.render.filepath = str(args.out.with_name(f"{args.out.stem}_t{t:04.1f}.png"))
-            bpy.ops.render.render(write_still=True)
-            print(f"STILL t={t:g}s", flush=True)
-    else:
-        set_video_output(scene, args.out, args.fps)
-        bpy.ops.render.render(animation=True)
-        print(f"RENDERED {n} frames -> {args.out}", flush=True)
-        bpy.ops.wm.save_as_mainfile(filepath=str(args.out.with_suffix(".blend")), compress=True)
+    write_output(scene, args.out, args.fps, args.stills)
 
 
 if __name__ == "__main__":
