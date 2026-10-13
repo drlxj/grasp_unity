@@ -5,9 +5,9 @@ moves and the stage's sense of scale before any animation is built.
 
 Runs inside Blender, on a stage.blend from make_grasp_stage.py --save-blend:
   blender -b <stage.blend> --python preview_camera_path.py -- --scenes <scenes_all>
-          --out <preview.mp4> [--width 960] [--fps 24] [--stills 0 8 13 27 40]
+          --out <preview.mp4> [--width 960] [--fps 24] [--stills 0 8 13 27 32]
 
-The path is a list of key poses (KEYS), each a time, a point looked at and where the
+The path is a list of key poses (keys()), each a time, a point looked at and where the
 camera stands from it -- orbit and elevation as in render_grasps, a distance and a
 vertical field of view. Between keys every quantity follows a monotone cubic, so the
 camera eases through each key without overshooting, and stands still where two keys
@@ -18,13 +18,10 @@ Stage positions are given as (u, v): u along the rank of columns (0 at the first
 column, metres), v back through the rows (0 at row 1, the near one). A column is also
 named by its object, a cell by (object, row).
 
-The cells the path stops at are the scene's highlights (core.picks.CLOSEUPS
-and SWAPS): two close-ups of a grasp going from out of reach to in reach, then one
-session's cell where its object is replaced, in turn, by the objects its frozen posture
-was tried against -- shown out of reach (a pale ghost where the object stood, and the
-judgement made at a distance), then, if it was brought in, solid where it was held, in
-its outcome's colour with the in-reach judgement. This preview only swaps what is
-shown; the hand and the out-of-reach states are the animation's job.
+The cells the path stops at are the scene's close-ups (core.picks.CLOSEUPS), each held
+for one close-up's length (CLOSEUP_SECONDS) while a grasp goes from out of reach to in
+reach -- the animation's job; this preview only moves the camera. The path ends pulled
+back down the length of the stage, its far rows running off into the distance.
 
 With --stills, writes only those moments as PNGs next to --out, to check the framing.
 """
@@ -40,49 +37,45 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_grasps as rg  # noqa: E402  (only its helpers; its main() is not run)
-from org_style import BONE_HEX, INK, JOINT_HEX, OBJECT_HEX, SURFACE, VERDICT_HEX  # noqa: E402
+from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX, SURFACE  # noqa: E402
 
-TARGET_Z = 0.08          # height looked at over a cell: about the middle of a grasp
-SWAP_SECONDS = (25.4, 35.0)  # the replacements share this span, one after another
-SWAP_REACH = 0.45            # share of each one's turn spent out of reach before it comes in
-GHOST_SHARE = 0.6            # a refused ghost's colour: this much of its own, the rest the page's
-MARK = dict(size=0.05, height=0.24)  # the judgement's glyph, in metres, above the cell's floor
+TARGET_Z = 0.08        # height looked at over a cell: about the middle of a grasp
+CLOSEUP_SECONDS = 6.0  # a close-up's length, closeup_oor_to_ir.BEATS["end"]
+ASPECT = 16 / 9
 
 
 def keys(stage, spec):
     """The key poses: (seconds, target, orbit, elevation, distance, fov)."""
-    w = stage.width
-    (a, b), swap = (stage.cell(c["object"], c["row"]) for c in spec["closeups"]), spec["swaps"][0]
-    swapped = stage.cell(swap["object"], swap["row"])
+    (a, b) = (stage.cell(c["object"], c["row"]) for c in spec["closeups"])
+    hold = CLOSEUP_SECONDS
+    t_a = 7.5               # arrive at the first close-up
+    t_b = t_a + hold + 4.0  # four seconds between the two
+    t_out = t_b + hold
     return [
         # 0-5 over the grid's left end, the rest running off to the right; pushing in
         (0.0, stage.at(1.4, 4.0), 20, 32, 7.0, 40),
         (5.0, stage.at(1.5, 6.0), 15, 28, 2.5, 40),
-        # 5-19.5 in over the cells, two close-ups of four seconds, looked at from just in
-        # front so the row before stays behind the camera
-        (7.5, a, 10, 28, 0.60, 40),    # typical offset, shape plain: the mug
-        (11.5, a, 18, 26, 0.55, 40),
-        (13.5, stage.at(4.8, 8.0), 15, 25, 2.5, 40),
-        (15.5, b, 10, 30, 0.60, 40),   # large offset, size unclear: the lid
-        (19.5, b, 18, 28, 0.55, 40),
-        # 19.5-25 up and back over the whole grid, every cell now in reach, down to the
-        # replacement session's cell on the grid's left edge, seen from outside it
-        (22.5, stage.at(w * 0.45, 12.0), -20, 35, 9.0, 40),
-        (25.0, swapped, -65, 25, 0.80, 40),
-        # 25-35 the replacements, one after another
-        (35.0, swapped, -75, 25, 0.75, 40),
-        # 35-40 lifting a little to look back over the grid, and hold
-        (38.5, stage.at(1.5, 20.0), -55, 30, 5.0, 40),
-        (40.0, stage.at(1.5, 20.0), -55, 30, 5.0, 40),
+        # in over the cells: two close-ups, each held while its grasp goes from out of
+        # reach to in reach, looked at from just in front so the row before stays
+        # behind the camera, and drifting round a little
+        (t_a, a, 10, 28, 0.60, 40),           # typical offset, shape plain: the mug
+        (t_a + hold, a, 18, 26, 0.55, 40),
+        (t_a + hold + 2.0, stage.at(4.8, 8.0), 15, 25, 2.5, 40),
+        (t_b, b, 10, 30, 0.60, 40),           # large offset, size unclear: the lid
+        (t_b + hold, b, 18, 28, 0.55, 40),
+        # up and back over the grid, then further back and lower, looking down its
+        # length: the near rows still legible, the far ones running off into the distance
+        (t_out + 3.0, stage.at(stage.width * 0.45, 12.0), -20, 35, 9.0, 40),
+        (t_out + 6.5, stage.at(stage.width * 0.5, 12.0), -30, 28, 16.0, 40),
+        (t_out + 8.5, stage.at(stage.width * 0.5, 12.0), -30, 28, 16.0, 40),
     ]
 
 
 class Stage:
     """The laid-out grid, read back from the cell empties render_grasps left in the scene."""
 
-    def __init__(self, spec, aspect):
+    def __init__(self, spec):
         self.azimuth = spec["camera"]["azimuth"]
-        self.aspect = aspect
         self.columns = [c["object"] for c in spec["columns"]]
         objs = bpy.data.objects
         self.cells = {(c["object"], cell["row"]): np.array(objs[f"{c['object']}_{cell['row']}"].location)
@@ -99,7 +92,6 @@ class Stage:
 
     def cell(self, obj, row):
         return self.cells[(obj, row)] + np.array([0, 0, TARGET_Z])
-
 
 
 def pchip(t, x, y):
@@ -153,84 +145,6 @@ def setup_look(scene):
     scene.view_settings.view_transform = "Standard"
 
 
-def flat(name, hex_color, share=1.0):
-    """A Workbench colour: `share` of hex_color over the page."""
-    page, ink = np.array(rg.hex_to_linear(SURFACE)), np.array(rg.hex_to_linear(hex_color))
-    mat = bpy.data.materials.new(name)
-    mat.diffuse_color = tuple(page + (ink - page) * share)
-    return mat
-
-
-def shown(obj, spans, fps):
-    """Key obj to render only within the (start, end) second spans."""
-    def key(t, hidden):
-        obj.hide_render = obj.hide_viewport = hidden
-        for path in ("hide_render", "hide_viewport"):
-            obj.keyframe_insert(path, frame=round(t * fps) + 1)
-    key(0.0, True)
-    for start, end in spans:
-        key(start, False)
-        key(end, True)
-
-
-def add_mark(text, hex_color, empty, font, camera):
-    curve = bpy.data.curves.new("Mark", "FONT")
-    curve.body, curve.font, curve.size = text, font, MARK["size"]
-    curve.align_x, curve.align_y = "CENTER", "CENTER"
-    mark = bpy.data.objects.new("Mark", curve)
-    bpy.context.scene.collection.objects.link(mark)
-    mark.data.materials.append(flat("Mark", hex_color))
-    mark.location = empty.location + Vector((0, 0, MARK["height"]))
-    face = mark.constraints.new("TRACK_TO")  # turned to the camera wherever it goes
-    face.target, face.track_axis, face.up_axis = camera, "TRACK_Z", "UP_Y"
-    return mark
-
-
-def add_swaps(spec, scenes, camera, fps):
-    """
-    The replacement session's cell takes each replacement object in turn: a pale ghost
-    where its own object stood with the judgement made at a distance, then -- if it was
-    brought in -- solid where it was held, in the outcome's colour, with the in-reach
-    judgement; one turned down at a distance takes the colour as a ghost instead.
-    """
-    swap = spec["swaps"][0]
-    column = next(c for c in spec["columns"] if c["object"] == swap["object"])
-    cell = next(c for c in column["cells"] if c["row"] == swap["row"])
-    empty = bpy.data.objects[f"{swap['object']}_{swap['row']}"]
-    own = next(c for c in empty.children if c.data and c.data.name == swap["object"])
-    lift = own.location.z - (rg.Y_UP_TO_Z_UP @ Vector(cell["obj_trans"])).z
-    font = bpy.data.fonts.load(spec["mark_font"])
-    start, end = SWAP_SECONDS
-    turn = (end - start) / len(swap["replacements"])
-    shown(own, [(0.0, start), (end, 1e3)], fps)
-
-    def place(rep, rot, trans, mat):
-        obj = rg.add_object(scenes / f"{rep['object']}.npz", rot, trans, mat)
-        # add_object gives the material to the mesh, shared by every copy of the object,
-        # so each copy here carries its own instead.
-        obj.material_slots[0].link = "OBJECT"
-        obj.material_slots[0].material = mat
-        obj.parent = empty
-        obj.location.z += lift
-        return obj
-
-    for k, rep in enumerate(swap["replacements"]):
-        a = start + k * turn
-        mid, b = a + turn * SWAP_REACH, a + turn
-        ghost = place(rep, rep["obj_rot_oor"], rep["obj_trans_oor"], flat("Ghost", OBJECT_HEX, 0.5))
-        shown(ghost, [(a, mid)], fps)
-        shown(add_mark(rep["oor_mark"], INK, empty, font, camera), [(a + 0.3, mid)], fps)
-        color = VERDICT_HEX[rep["verdict"]]
-        if "obj_rot" in rep:
-            solid = place(rep, rep["obj_rot"], rep["obj_trans"], flat("Reached", color))
-            final = rep["ir_mark"]
-        else:
-            solid = place(rep, rep["obj_rot_oor"], rep["obj_trans_oor"], flat("Refused", color, GHOST_SHARE))
-            final = rep["oor_mark"]
-        shown(solid, [(mid, b)], fps)
-        shown(add_mark(final, color, empty, font, camera), [(mid, b)], fps)
-
-
 def set_video_output(scene, path, fps):
     scene.render.fps = fps
     settings = scene.render.image_settings
@@ -257,19 +171,18 @@ def main():
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
 
     scene = bpy.context.scene
-    aspect = 16 / 9
-    scene.render.resolution_x, scene.render.resolution_y = args.width, round(args.width / aspect)
+    scene.render.resolution_x, scene.render.resolution_y = args.width, round(args.width / ASPECT)
     scene.render.resolution_percentage = 100
     spec = json.loads((args.scenes / "scene.json").read_text(encoding="utf-8"))
-    stage = Stage(spec, aspect)
+    stage = Stage(spec)
     print(f"STAGE {stage.width:.1f} m across, {stage.depth:.1f} m deep, {len(stage.cells)} cells", flush=True)
     setup_look(scene)
     camera = scene.camera
-    add_swaps(spec, args.scenes, camera, args.fps)
 
     # The whole path is keyed even for --stills, so a still at t is the video's frame there.
     key_list = keys(stage, spec)
     duration = key_list[-1][0]
+    print("KEYS " + "  ".join(f"{k[0]:g}s" for k in key_list), flush=True)
     camera.data.sensor_fit = "VERTICAL"
     camera.data.clip_start = 0.01
     camera.data.clip_end = 2000.0
