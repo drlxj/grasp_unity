@@ -58,9 +58,9 @@ def keys(stage, spec):
     t_a, t_b = closeup_times()
     t_out = t_b + hold
     return [
-        # 0-5 over the grid's left end, the rest running off to the right; pushing in
-        (0.0, stage.at(1.4, 4.0), 20, 32, 7.0, 40),
-        (5.0, stage.at(1.5, 6.0), 15, 28, 2.5, 40),
+        # 0-5 low over the grid's left end, the rest running off to the right; pushing in
+        (0.0, stage.at(1.4, 3.0), 20, 18, 4.0, 40),
+        (5.0, stage.at(1.5, 5.5), 15, 22, 2.2, 40),
         # in over the cells: two close-ups, each held while its grasp goes from out of
         # reach to in reach, looked at from just in front so the row before stays
         # behind the camera, and drifting round a little

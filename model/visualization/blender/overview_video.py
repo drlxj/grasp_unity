@@ -71,6 +71,13 @@ def setup_look(scene, engine, samples):
         scene.render.engine = "BLENDER_EEVEE"
         scene.eevee.taa_render_samples = samples
         bpy.data.objects["Floor"].hide_render = True
+        # EEVEE's default, dithered transparency leaves the ghosts grainy at preview
+        # samples; blended is smooth, and drawing only each ghost's nearest surface keeps
+        # its far side from showing through.
+        for name in ("ObjectGhost", "Residual"):
+            mat = bpy.data.materials[name]
+            mat.surface_render_method = "BLENDED"
+            mat.use_transparency_overlap = False
     else:
         scene.render.engine = "CYCLES"
         scene.cycles.samples = samples
