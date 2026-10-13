@@ -130,10 +130,12 @@ def drift(cam, points, azimuth, orbit, elevation, fov, aspect, margin, n_frames)
 
 # --------------------------------------------------------------------------- scene
 
-def reset_scene(samples):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
+def use_gpu(scene):
+    """
+    Render Cycles on the GPU, OptiX if there is one. The device lives in the user
+    preferences, not the .blend, so a script opening a saved scene must call this too, or
+    a background run falls back to the CPU. Returns the backend, or None for the CPU.
+    """
     prefs = bpy.context.preferences.addons["cycles"].preferences
     for backend in ("OPTIX", "CUDA"):
         try:
@@ -143,9 +145,18 @@ def reset_scene(samples):
                 for d in prefs.devices:
                     d.use = d.type == backend
                 scene.cycles.device = "GPU"
-                break
+                return backend
         except TypeError:
             continue
+    scene.cycles.device = "CPU"
+    return None
+
+
+def reset_scene(samples):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    use_gpu(scene)
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     scene.render.film_transparent = True

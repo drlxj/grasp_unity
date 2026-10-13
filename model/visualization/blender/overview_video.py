@@ -15,9 +15,9 @@ take their offset tint. No cell is treated differently from another: the wave's 
 is set so it reaches each close-up cell WAVE_LEAD seconds after the camera has arrived
 there, so the camera happens to be looking when that cell's turn comes.
 
-EEVEE by default, for previews: Workbench shows neither the ghosts nor the tints, and
-Cycles has not been timed on the whole stage. EEVEE has no shadow catcher, so the floor
-is hidden there and the cells float on the page, as in the Workbench preview.
+EEVEE by default, for previews: Workbench shows neither the ghosts nor the tints. EEVEE
+has no shadow catcher, so the floor is hidden there and the cells float on the page, as
+in the Workbench preview; the final render is Cycles, with the floor's shadows.
 """
 import argparse
 import json
@@ -28,7 +28,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bl_common import page_world, script_args, video_args, write_output  # noqa: E402
+from bl_common import page_world, script_args, use_gpu, video_args, write_output  # noqa: E402
 from bl_hand import OOR_TO_IR, key_oor_to_ir  # noqa: E402
 from preview_camera_path import ASPECT, Stage, closeup_times, key_camera  # noqa: E402
 
@@ -81,6 +81,7 @@ def setup_look(scene, engine, samples):
     else:
         scene.render.engine = "CYCLES"
         scene.cycles.samples = samples
+        print(f"CYCLES on {use_gpu(scene) or 'CPU'}", flush=True)
     scene.view_settings.view_transform = "Standard"
 
 
