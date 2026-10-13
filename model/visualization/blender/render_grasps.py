@@ -7,7 +7,7 @@ Runs inside Blender, not the grasping env:
           [--width 4000] [--samples 128] [--fov 20]
           [--rows level|packed] [--frame-cols 0 11] [--frame-rows 0 10] [--save-blend]
           [--elevation 15] [--orbit 35] [--aspect 1.7778] [--first-row near|far]
-          [--pose ir|oor|both]
+          [--pose ir|oor|both|anim]
 
 Each cell is its object in the object's default orientation with one grasp around it,
 so every column shows one object the same way round and the hands reaching it from
@@ -20,7 +20,13 @@ shadow-catching floor. The camera frames the whole stage, or with --frame-cols a
 Each cell holds its trial's in-reach grasp, or with --pose oor the out-of-reach gesture
 made before it, wrist on the same wrist; --pose both draws the out-of-reach hand as a
 thin ghost under the in-reach one, each in-reach joint tinted by how far it moved. Cells
-are laid out to clear both postures, so the three show every cell in the same place.
+are laid out to clear both postures, so all of them show every cell in the same place.
+
+--pose anim builds the stage for the overview video: every cell set to go from out of
+reach to in reach (bl_hand.OOR_TO_IR) -- the hand in its out-of-reach gesture with the
+in-reach grasp as a shape key, the object a ghost, the residual gesture ready to fade
+in -- for overview_video.py to key. Each part carries its role ("object", "hand",
+"residual") as a custom property, so the cell empties' children can be told apart.
 
 The look (colours, the ghost, the offset ramp) comes from org_style, which this imports
 from visualization/ -- it needs nothing Blender lacks.
@@ -51,7 +57,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_common import (FLOOR_DROP, add_floor, add_lights, add_object, direction, fit_camera,  # noqa: E402
                        look_at, material, ramp_color, reset_scene, screen_axes, script_args,
                        world_verts)
-from bl_hand import add_skeleton, skeleton_points, tint_material  # noqa: E402
+from bl_hand import (add_skeleton, oor_to_ir_cell, oor_to_ir_materials, skeleton_points,  # noqa: E402
+                     tint_material)
 from org_style import (BONE_HEX, GHOST_HEX, GHOST_SCALE, JOINT_HEX, OBJECT_HEX,  # noqa: E402
                        OFFSET_MAX_CM, OFFSET_RAMP)
 
@@ -73,8 +80,17 @@ def build_cell(name, spec, column, cell, scenes, mats, pose):
     covering both postures where the cell has two.
     """
     obj = add_object(scenes / f"{column['object']}.npz", cell["obj_rot"], cell["obj_trans"], mats["obj"])
-    shown = cell["hand_oor"] if pose == "oor" else cell["hand"]
-    if pose == "both":
+    shown = cell["hand_oor"] if pose in ("oor", "anim") else cell["hand"]
+    if pose == "anim":
+        moving, residual = oor_to_ir_cell(cell, spec, mats)
+        hand = moving + residual
+        for part, role in ((obj, "object"), *((o, "hand") for o in moving), *((o, "residual") for o in residual)):
+            part["role"] = role
+        obj["solid"] = 0.0
+        moving[0]["lit"] = 0.0
+        for o in residual:
+            o["fade"] = 0.0
+    elif pose == "both":
         tints = [ramp_color(OFFSET_RAMP, cm / OFFSET_MAX_CM) for cm in cell["offset_cm"]]
         hand = add_skeleton(cell["hand_oor"], spec["skeleton"], spec["joint_radius"] * GHOST_SCALE,
                             spec["bone_radius"] * GHOST_SCALE, mats["ghost"], mats["ghost"])
@@ -87,7 +103,7 @@ def build_cell(name, spec, column, cell, scenes, mats, pose):
     points = np.vstack([world_verts(o) for o in (obj, *hand)])
     points = points[::max(1, len(points) // LAYOUT_POINTS)]
     if "hand_oor" in cell:  # the posture not drawn still takes its room
-        other = cell["hand"] if pose == "oor" else cell["hand_oor"]
+        other = cell["hand"] if pose in ("oor", "anim") else cell["hand_oor"]
         points = np.vstack([points, skeleton_points(other, spec["skeleton"])])
     points = points + [0, 0, lift]
     empty = bpy.data.objects.new(name, None)
@@ -200,8 +216,9 @@ def parse_args():
                    help="degrees the camera swings round the stage from the grid's own azimuth")
     p.add_argument("--aspect", type=float, help="frame width over height (default: fit the framed cells)")
     p.add_argument("--first-row", choices=("far", "near"), default="far")
-    p.add_argument("--pose", choices=("ir", "oor", "both"), default="ir",
-                   help="the in-reach grasp, the out-of-reach gesture, or both, wrist on wrist")
+    p.add_argument("--pose", choices=("ir", "oor", "both", "anim"), default="ir",
+                   help="the in-reach grasp, the out-of-reach gesture, both, wrist on wrist, "
+                        "or every cell ready to go from one to the other")
     return script_args(p)
 
 
@@ -219,8 +236,13 @@ def main():
         return f"{time.perf_counter() - started:.0f}s"
 
     scene = reset_scene(args.samples)
-    mats = dict(obj=material("Object", OBJECT_HEX, 0.55, 0.3), bone=material("Bone", BONE_HEX, 0.35),
-                joint=material("Joint", JOINT_HEX, 0.3), tint=tint_material(), ghost=material("Ghost", GHOST_HEX, 0.4))
+    if args.pose == "anim":
+        mats = oor_to_ir_materials()
+        scene.cycles.transparent_max_bounces = 64  # rows of ghosts seen through one another
+    else:
+        mats = dict(obj=material("Object", OBJECT_HEX, 0.55, 0.3), bone=material("Bone", BONE_HEX, 0.35),
+                    joint=material("Joint", JOINT_HEX, 0.3), tint=tint_material(),
+                    ghost=material("Ghost", GHOST_HEX, 0.4))
     azimuth = spec["camera"]["azimuth"]
     elevation = spec["camera"]["elevation"] if args.elevation is None else args.elevation
     grid_view = direction(azimuth, elevation)  # the grid is laid out square to this

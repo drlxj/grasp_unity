@@ -40,16 +40,22 @@ from bl_common import direction, hex_to_linear, look_at, script_args, video_args
 from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX, SURFACE  # noqa: E402
 
 TARGET_Z = 0.08        # height looked at over a cell: about the middle of a grasp
-CLOSEUP_SECONDS = 6.0  # a close-up's length, closeup_oor_to_ir.BEATS["end"]
+CLOSEUP_SECONDS = 6.0  # a close-up's length, closeup_oor_to_ir.END
+FIRST_CLOSEUP = 7.5    # when the camera arrives at the first close-up
+BETWEEN_CLOSEUPS = 4.0
 ASPECT = 16 / 9
+
+
+def closeup_times():
+    """When the camera arrives at each of the two close-ups, in seconds."""
+    return FIRST_CLOSEUP, FIRST_CLOSEUP + CLOSEUP_SECONDS + BETWEEN_CLOSEUPS
 
 
 def keys(stage, spec):
     """The key poses: (seconds, target, orbit, elevation, distance, fov)."""
     (a, b) = (stage.cell(c["object"], c["row"]) for c in spec["closeups"])
     hold = CLOSEUP_SECONDS
-    t_a = 7.5               # arrive at the first close-up
-    t_b = t_a + hold + 4.0  # four seconds between the two
+    t_a, t_b = closeup_times()
     t_out = t_b + hold
     return [
         # 0-5 over the grid's left end, the rest running off to the right; pushing in
@@ -60,7 +66,7 @@ def keys(stage, spec):
         # behind the camera, and drifting round a little
         (t_a, a, 10, 28, 0.60, 40),           # typical offset, shape plain: the mug
         (t_a + hold, a, 18, 26, 0.55, 40),
-        (t_a + hold + 2.0, stage.at(4.8, 8.0), 15, 25, 2.5, 40),
+        (t_a + hold + BETWEEN_CLOSEUPS / 2, stage.at(4.8, 8.0), 15, 25, 2.5, 40),
         (t_b, b, 10, 30, 0.60, 40),           # large offset, size unclear: the lid
         (t_b + hold, b, 18, 28, 0.55, 40),
         # up and back over the grid, then further back and lower, looking down its
@@ -122,6 +128,25 @@ def camera_poses(key_list, times):
         yield target, orbit, elevation, math.exp(log_d), fov
 
 
+def key_camera(scene, stage, spec, fps):
+    """Key the scene's camera along keys() and set the frame range to the path's length."""
+    camera = scene.camera
+    key_list = keys(stage, spec)
+    print("KEYS " + "  ".join(f"{k[0]:g}s" for k in key_list), flush=True)
+    camera.data.sensor_fit = "VERTICAL"
+    camera.data.clip_start = 0.01
+    camera.data.clip_end = 2000.0
+    times = np.arange(round(key_list[-1][0] * fps) + 1) / fps
+    for frame, (target, orbit, elevation, distance, fov) in enumerate(camera_poses(key_list, times), start=1):
+        view = direction(stage.azimuth + orbit, elevation)
+        look_at(camera, Vector(target) + view * distance, Vector(target))
+        camera.data.angle_y = math.radians(fov)
+        for path in ("location", "rotation_euler"):
+            camera.keyframe_insert(path, frame=frame)
+        camera.data.keyframe_insert("lens", frame=frame)
+    scene.frame_start, scene.frame_end = 1, len(times)
+
+
 def setup_look(scene):
     """Workbench, the paper's colours flat on an off-white page, soft shadows on the floor."""
     scene.render.engine = "BLENDER_WORKBENCH"
@@ -160,24 +185,9 @@ def main():
     stage = Stage(spec)
     print(f"STAGE {stage.width:.1f} m across, {stage.depth:.1f} m deep, {len(stage.cells)} cells", flush=True)
     setup_look(scene)
-    camera = scene.camera
 
     # The whole path is keyed even for --stills, so a still at t is the video's frame there.
-    key_list = keys(stage, spec)
-    duration = key_list[-1][0]
-    print("KEYS " + "  ".join(f"{k[0]:g}s" for k in key_list), flush=True)
-    camera.data.sensor_fit = "VERTICAL"
-    camera.data.clip_start = 0.01
-    camera.data.clip_end = 2000.0
-    times = np.arange(round(duration * args.fps) + 1) / args.fps
-    for frame, (target, orbit, elevation, distance, fov) in enumerate(camera_poses(key_list, times), start=1):
-        view = direction(stage.azimuth + orbit, elevation)
-        look_at(camera, Vector(target) + view * distance, Vector(target))
-        camera.data.angle_y = math.radians(fov)
-        for path in ("location", "rotation_euler"):
-            camera.keyframe_insert(path, frame=frame)
-        camera.data.keyframe_insert("lens", frame=frame)
-    scene.frame_start, scene.frame_end = 1, len(times)
+    key_camera(scene, stage, spec, args.fps)
 
     write_output(scene, args.out, args.fps, args.stills, "{stem}_t{t:05.1f}.png")
 
