@@ -34,11 +34,13 @@ OUTCOMES = (("oor_no", "incompatible"),
             ("oor_yes_ir_no", "wrong orientation"))
 
 # Sessions whose frozen posture meets replacement objects, with the trial (1-5) that
-# shows each outcome. pick_negatives' third choice: a posture formed for the bowl; a
-# teapot turned down at a distance, headphones accepted, a game controller accepted and
-# then failed in reach.
-SWAPS = (dict(rel_path="s10/bowl/20250729_100341/all_trials.json",
-              trials={"oor_no": 1, "oor_yes_ir_yes": 3, "oor_yes_ir_no": 2}),)
+# shows each outcome, in the order they are shown: the posture's own object first (trial
+# 0, positive by construction), then the replacements. The negatives close-ups' session:
+# a posture formed for the mug; a cracker box accepted, a stapler turned down at a
+# distance, a flashlight accepted and then failed in reach. (The only mug session with a
+# cracker box accepted; none pairs an accepted cracker box with a knife turned down.)
+SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
+              trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
 def pick_negatives(n):

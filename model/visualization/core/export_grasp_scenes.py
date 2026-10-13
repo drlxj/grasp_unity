@@ -109,7 +109,8 @@ def locate(columns, rel_path):
 
 def replacement(c, path, index, sources, out_dir):
     """
-    One replacement object of a session, in its session's cell. Out of reach it is shown
+    One replacement object of a session, in its session's cell -- or with index 0 the
+    session's own object, the one its posture was formed for, placed the same way. Out of reach it is shown
     standing where the session's own object stands, centred on the cell, turned as it
     was presented; where it was brought within reach, it is also given where it was then
     held, relative to a wrist set on the cell's in-reach wrist, and that frozen hand.
@@ -156,8 +157,9 @@ def highlights(columns, out_dir, sources):
         print(f"  replacements in {column['object']} row {c['row']} ({pick['rel_path']})")
         path = paths.ORG_DATASET / pick["rel_path"]
         swaps.append(dict(object=column["object"], row=c["row"], rel_path=pick["rel_path"],
-                          replacements=[replacement(c, path, pick["trials"][key], sources, out_dir)
-                                        for key, _ in picks.OUTCOMES]))
+                          own=replacement(c, path, 0, sources, out_dir),
+                          replacements=[replacement(c, path, index, sources, out_dir)
+                                        for index in pick["trials"].values()]))
     # The marks' font file, found here because Blender has no matplotlib to look for it.
     return dict(closeups=closeups, swaps=swaps, mark_font=font_path())
 
