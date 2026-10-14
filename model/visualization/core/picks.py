@@ -43,6 +43,17 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
               trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
+# The overview figure (Demo 1), all one participant's mug, so one object runs through it:
+# the swap session above gives the out-of-reach / in-reach pair, gesture B and the
+# fork (its cracker box accepted, its stapler turned down at a distance: no mug session
+# turns down a knife beside an accepted cracker box), and a second session of the
+# same participant, the mug turned 122 degrees from the first, gives gesture A.
+HERO = dict(session=SWAPS[0]["rel_path"],
+            orientation_a="s10/mug/20250729_102645/all_trials.json",
+            fork={"crackerbox": SWAPS[0]["trials"]["oor_yes_ir_yes"],
+                  "stapler": SWAPS[0]["trials"]["oor_no"]})
+
+
 def pick_negatives(n):
     """
     Sessions in which the one frozen posture drew all three outcomes from its replacement
