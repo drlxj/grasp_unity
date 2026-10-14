@@ -43,15 +43,28 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
               trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
-# The overview figure (Demo 1), all one participant's mug, so one object runs through it:
-# the swap session above gives the out-of-reach / in-reach pair, gesture B and the
-# fork (its cracker box accepted, its stapler turned down at a distance: no mug session
-# turns down a knife beside an accepted cracker box), and a second session of the
-# same participant, the mug turned 122 degrees from the first, gives gesture A.
-HERO = dict(session=SWAPS[0]["rel_path"],
-            orientation_a="s10/mug/20250729_102645/all_trials.json",
-            fork={"crackerbox": SWAPS[0]["trials"]["oor_yes_ir_yes"],
-                  "stapler": SWAPS[0]["trials"]["oor_no"]})
+# The overview figure (Demo 1).
+#
+# Out of reach / in reach: three target trials by how far the hand moved between its
+# out-of-reach gesture and its in-reach grasp (pose_offsets.csv mean_cm; over the 1710
+# target trials: mean 2.47 cm, 0.25 to 9.24): one that barely moved, one at the mean,
+# one that moved the most. The few below the water bottle's 0.45 cm are spheres and a
+# plate, whose grasp says little about the hand; the lid's 9.24 cm is the largest of all,
+# the hand opening wide over it out of reach and coming down on the knob.
+HERO_ROWS = (
+    "s20/waterbottle/20250801_172122/all_trials.json",  # 0.45 cm
+    "s4/alarmclock/20250724_101713/all_trials.json",    # 2.48 cm
+    "s18/disklid/20250801_134436/all_trials.json",      # 9.24 cm
+)
+# Compatibility: one participant's mug in two orientations, the posture frozen at each
+# meeting an object accepted (ok) and one not (no) -- turned down at a distance in the
+# first orientation, accepted at a distance and then failed in reach in the second. The
+# second session is the negatives close-ups' (SWAPS).
+HERO_GESTURES = (
+    dict(session="s10/mug/20250729_102645/all_trials.json", ok=1, no=5),   # headphones, bowl
+    dict(session=SWAPS[0]["rel_path"], ok=SWAPS[0]["trials"]["oor_yes_ir_yes"],
+         no=SWAPS[0]["trials"]["oor_yes_ir_no"]),                           # cracker box, flashlight
+)
 
 
 def pick_negatives(n):
