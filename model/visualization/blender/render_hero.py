@@ -40,7 +40,7 @@ from bl_hand import add_skeleton  # noqa: E402
 from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX, VERDICT_HEX  # noqa: E402
 
 CELL_ASPECT = 1.4
-FILL = 0.70           # share of the frame's limiting dimension the hand and object span
+FILL = 0.90           # share of the frame's limiting dimension the hand and object span
 FOV = 30.0
 # Where each row and each gesture is seen from, (azimuth, elevation) as
 # bl_common.direction takes them: azimuth 180 is behind the participant, who faces +z.

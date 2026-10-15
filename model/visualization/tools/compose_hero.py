@@ -23,7 +23,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import FancyBboxPatch  # noqa: E402
 from PIL import Image  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -35,21 +34,18 @@ MOCK_PHOTO = Path(r"E:\PythonCodes\Materials\MOCK_image.png")  # until the real 
 # Inches. Every cell is H tall and ASPECT * H wide (render_hero.CELL_ASPECT); a gesture
 # spans two cells each way, its two outcomes under it.
 H, ASPECT, PHOTO_ASPECT = 0.75, 1.4, 1.0
-GAP = 0.05            # between cells
+GAP = 0.01            # between cells: no frames, so they may all but touch
 SECTION = 0.28        # between the two halves
-GESTURE_GAP = 0.16    # between the two gestures
+GESTURE_GAP = 0.04    # between the two gestures
 HEADING = 0.24        # above the grid
 FONT_PT = 8.0
-CELL = "#f1f1ef"      # behind every cell
 
 
 def cell(fig, image, x, y, w, h, contain=False):
-    """A cell's background at inches (x, y) bottom left, and its image, filling it or fit inside."""
-    fig.add_artist(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.04",
-                                  transform=fig.dpi_scale_trans, facecolor=CELL, edgecolor="none", zorder=-1))
-    # Laid on the cell's colour first: matplotlib resampling the alpha itself leaves a
-    # faint box round the image.
-    flat = Image.new("RGBA", image.size, CELL)
+    """A cell's image at inches (x, y) bottom left, filling it or fit inside it."""
+    # Laid on the page first: matplotlib resampling the alpha itself leaves a faint box
+    # round the image.
+    flat = Image.new("RGBA", image.size, SURFACE)
     flat.alpha_composite(image)
     if contain:
         iw, ih = image.size
