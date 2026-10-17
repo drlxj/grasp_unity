@@ -186,10 +186,10 @@ def fresh_scene(samples):
     return scene
 
 
-def from_eye(points, eye, aspect):
+def from_eye(points, eye, aspect, fill=FILL):
     """
     (target, vertical field of view) for a camera at `eye`, upright, that centres the
-    points and spans FILL of the frame with them.
+    points and spans `fill` of the frame with them.
     """
     q = points - eye
     d = (q / np.linalg.norm(q, axis=1, keepdims=True)).mean(axis=0)
@@ -202,7 +202,7 @@ def from_eye(points, eye, aspect):
         u, v = (q @ right) / depth, (q @ up) / depth
         d = d + right * (u.min() + u.max()) / 2 + up * (v.min() + v.max()) / 2
     half_u, half_v = (u.max() - u.min()) / 2, (v.max() - v.min()) / 2
-    tan_half = max(half_v, half_u / aspect) / FILL
+    tan_half = max(half_v, half_u / aspect) / fill
     print(f"    content {half_u / half_v:.2f} wide to 1 tall", flush=True)
     return Vector(eye + d / np.linalg.norm(d)), math.degrees(2 * math.atan(tan_half))
 
