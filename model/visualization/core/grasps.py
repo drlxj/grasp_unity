@@ -1,7 +1,8 @@
 """
-Grasps in an object's own frame: every participant's in-reach grasp of an object, turned
-about the vertical so the object sits in its default orientation at the origin, and the
-tools to tell which of them touch it and which kinds of grasp they fall into.
+Every participant's in-reach grasp of an object, centred on it -- in the object's own
+frame (turned about the vertical so the object sits in its default orientation) or as
+the participant saw it -- and the tools to tell which of them touch it and which kinds
+of grasp they fall into.
 """
 import sys
 
@@ -36,13 +37,22 @@ def yaw_between(rot_a, rot_b):
     return float(np.degrees(np.arctan2(turn[0, 2], turn[2, 2])))
 
 
-def object_grasps(object_name, sources):
-    """Every participant's in-reach grasp of the object, in its default orientation's frame."""
+def object_grasps(object_name, sources, frame="object"):
+    """
+    Every participant's in-reach grasp of the object, centred on the object. With frame
+    "object", turned into its default orientation's frame, so the object is the same in
+    every grasp and the hands come from all sides; with "participant", as recorded, in
+    the world's axes, so every hand reaches out from the participant and the object is
+    turned as it was presented. Each grasp also carries `yaw`, the degrees its session's
+    object was turned from the default orientation (0 for the default itself).
+    """
     subjects = sorted(p.name for p in paths.ORG_DATASET.iterdir() if p.is_dir())
     sessions = {s: load_sessions(s, object_name, sources) for s in subjects}
     reference = default_orientation(object_name, sessions)
     return [dict(path=path, trial=trial, subject=subject,
-                 still=in_object_frame(trial, trial.ir_frame, reference))
+                 yaw=yaw_between(reference, trial.obj_rot[trial.ir_frame]),
+                 still=in_object_frame(trial, trial.ir_frame,
+                                       reference if frame == "object" else trial.obj_rot[trial.ir_frame]))
             for subject, trials in sessions.items() for path, trial in trials]
 
 
@@ -67,7 +77,8 @@ def default_orientation(object_name, sessions):
 def in_object_frame(trial, frame, reference):
     """
     One frame of a trial turned about the vertical so the object sits at `reference`,
-    centred on the origin, with the hand carried round with it.
+    centred on the origin, with the hand carried round with it. With the frame's own
+    rotation as `reference` nothing turns: the trial is only centred.
     """
     rot = trial.obj_rot[frame]
     turn = reference @ rot.T  # a turn about the vertical: the presets differ only in yaw

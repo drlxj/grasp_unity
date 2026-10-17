@@ -150,7 +150,8 @@ def main():
         name += "_c{}-{}_r{}-{}".format(*(args.frame_cols or ("", "")), *(args.frame_rows or ("", "")))
     if not args.skip_export:
         import dataset_utils
-        export_grasp_scenes.export(scenes, args.set, dataset_utils.load_object_sources())
+        export_grasp_scenes.export(scenes, args.set, dataset_utils.load_object_sources(),
+                                   "object" if args.set == "showcase" else "participant")
     render(scenes, args.out_dir / name, args)
     compose(args.out_dir / name, args.out_dir / f"{name}.png", args.titles, crop=args.aspect is None)
 

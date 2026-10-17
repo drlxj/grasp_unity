@@ -10,6 +10,13 @@ Two sets of cells, one column per object and one grasp per cell:
              and down each column every participant's in-reach grasp of it at every
              orientation (19 x 3), ordered so that similar grasps sit together
 
+Cells are in one of two frames (--frame). "object" (the showcase's default): each turned
+about the vertical into its object's own frame (core.grasps.object_grasps), the object
+the same in every cell and the hands coming from all sides. "participant" (the whole
+dataset's default, the overview video's): as recorded, in the world's axes, every hand
+reaching out from the participant and the object turned as presented; `yaw` gives that
+turn from the default orientation, 0 in the one session per participant that showed it.
+
 Every cell carries both of its trial's postures: `hand`, the in-reach grasp, and
 `hand_oor`, the out-of-reach gesture made before it, aligned with it the way the paper
 compares them (compute_pose_offsets.py): wrist on wrist, by translation only, so
@@ -18,9 +25,8 @@ pose_offsets.csv.
 
 Blender cannot import torch or aitviewer, so the choosing happens here, in the grasping
 environment, and render_grasps.py only lays out and draws what it is given. Every cell
-is already in its object's own frame (core.grasps.in_object_frame), the object centred
-on the origin in its default orientation, so placing a cell on the stage is a
-translation. Everything stays in the dataset's frame (y up, metres); the one change of
+is already centred on its object (core.grasps.in_object_frame), so placing a cell on
+the stage is a translation. Everything stays in the dataset's frame (y up, metres); the one change of
 axes to Blender's z-up lives in render_grasps.py.
 
 The scene also names the overview video's highlights (picks.CLOSEUPS, picks.SWAPS): the
@@ -95,7 +101,7 @@ def cell(grasp, still, **extra):
                 offset_cm=(np.linalg.norm(oor - still.hand[0], axis=1) * 100).round(3).tolist(),
                 oor_frame=grasp["trial"].oor_frame, ir_frame=grasp["trial"].ir_frame,
                 obj_rot=still.obj_rot[0].round(6).tolist(),
-                obj_trans=still.obj_trans[0].round(6).tolist(), **extra)
+                obj_trans=still.obj_trans[0].round(6).tolist(), yaw=round(grasp["yaw"], 2), **extra)
 
 
 def locate(columns, rel_path):
@@ -203,12 +209,12 @@ def similarity_order(postures):
     return leaves_list(optimal_leaf_ordering(linkage(D, method="average"), D))
 
 
-def all_columns(out_dir, sources):
+def all_columns(out_dir, sources, frame):
     """Every object's every in-reach target grasp, similar grasps together."""
     columns = []
     for cluster, members in enumerate(CLUSTERS, start=1):
         for object_name in members:
-            every = grasps.object_grasps(object_name, sources)
+            every = grasps.object_grasps(object_name, sources, frame)
             postures = [g["trial"].hand[g["trial"].ir_frame] for g in every]
             order = similarity_order(postures)
             save_mesh(out_dir, object_name, every[0]["trial"].entry)
@@ -221,13 +227,13 @@ def all_columns(out_dir, sources):
     return columns
 
 
-def export(out_dir, which, sources):
+def export(out_dir, which, sources, frame):
     out_dir.mkdir(parents=True, exist_ok=True)
-    columns = (showcase_columns if which == "showcase" else all_columns)(out_dir, sources)
+    columns = showcase_columns(out_dir, sources) if which == "showcase" else all_columns(out_dir, sources, frame)
     for column in columns:
         for r, c in enumerate(column["cells"], start=1):
             c["row"] = r
-    scene = dict(camera=dict(azimuth=STAGE_CAMERA[0], elevation=STAGE_CAMERA[1]),
+    scene = dict(frame=frame, camera=dict(azimuth=STAGE_CAMERA[0], elevation=STAGE_CAMERA[1]),
                  joint_radius=JOINT_RADIUS, bone_radius=BONE_RADIUS,
                  skeleton=dataset_utils.HAND_SKELETON_LINES, columns=columns,
                  **highlights(columns, out_dir, sources))
@@ -240,6 +246,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--set", choices=("showcase", "all"), default="showcase")
     p.add_argument("--out-dir", type=Path, help="default: <outputs>/blender/scenes_<set>")
+    p.add_argument("--frame", choices=("object", "participant"),
+                   help="cells in the object's frame or as the participant saw them "
+                        "(default: object for showcase, participant for all; showcase is always object)")
     p.add_argument("--highlights-only", action="store_true",
                    help="recompute only the highlights of an existing scene.json")
     args = p.parse_args()
@@ -250,7 +259,8 @@ def main():
         (out_dir / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
         print(f"rewrote the highlights of {out_dir / 'scene.json'}")
         return
-    export(out_dir, args.set, dataset_utils.load_object_sources())
+    frame = args.frame or ("object" if args.set == "showcase" else "participant")
+    export(out_dir, args.set, dataset_utils.load_object_sources(), frame)
 
 
 if __name__ == "__main__":
