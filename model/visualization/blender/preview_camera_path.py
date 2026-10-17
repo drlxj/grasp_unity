@@ -18,10 +18,11 @@ Stage positions are given as (u, v): u along the rank of columns (0 at the first
 column, metres), v back through the rows (0 at row 1, the near one). A column is also
 named by its object, a cell by (object, row).
 
-The cells the path stops at are the scene's close-ups (core.picks.CLOSEUPS), each held
-for one close-up's length (CLOSEUP_SECONDS) while a grasp goes from out of reach to in
-reach -- the animation's job; this preview only moves the camera. The path ends pulled
-back down the length of the stage, its far rows running off into the distance.
+The path shows the dataset's size and nothing in it singled out: it starts low and
+close over the grid's left end, a few grasps legible, and pulls back across the
+rows as it rises and drifts right, and settles looking down on about a third of the
+grid's columns -- near enough that every cell reads as a hand round an object, the
+grid running on out of frame on every side.
 
 With --stills, writes only those moments as PNGs next to --out, to check the framing.
 """
@@ -40,40 +41,23 @@ from bl_common import direction, hex_to_linear, look_at, script_args, video_args
 from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX, SURFACE  # noqa: E402
 
 TARGET_Z = 0.08        # height looked at over a cell: about the middle of a grasp
-CLOSEUP_SECONDS = 6.0  # a close-up's length, closeup_oor_to_ir.END
-FIRST_CLOSEUP = 7.5    # when the camera arrives at the first close-up
-BETWEEN_CLOSEUPS = 4.0
 ASPECT = 16 / 9
-
-
-def closeup_times():
-    """When the camera arrives at each of the two close-ups, in seconds."""
-    return FIRST_CLOSEUP, FIRST_CLOSEUP + CLOSEUP_SECONDS + BETWEEN_CLOSEUPS
 
 
 def keys(stage, spec):
     """The key poses: (seconds, target, orbit, elevation, distance, fov)."""
-    (a, b) = (stage.cell(c["object"], c["row"]) for c in spec["closeups"])
-    hold = CLOSEUP_SECONDS
-    t_a, t_b = closeup_times()
-    t_out = t_b + hold
+    w = stage.width
+    end = stage.at(w * 0.3, 3.5)
     return [
-        # 0-5 low over the grid's left end, the rest running off to the right; pushing in
-        (0.0, stage.at(1.4, 3.0), 20, 18, 4.0, 40),
-        (5.0, stage.at(1.5, 5.5), 15, 22, 2.2, 40),
-        # in over the cells: two close-ups, each held while its grasp goes from out of
-        # reach to in reach, looked at from just in front so the row before stays
-        # behind the camera, and drifting round a little
-        (t_a, a, 10, 28, 0.60, 40),           # typical offset, shape plain: the mug
-        (t_a + hold, a, 18, 26, 0.55, 40),
-        (t_a + hold + BETWEEN_CLOSEUPS / 2, stage.at(4.8, 8.0), 15, 25, 2.5, 40),
-        (t_b, b, 10, 30, 0.60, 40),           # large offset, size unclear: the lid
-        (t_b + hold, b, 18, 28, 0.55, 40),
-        # up and back over the grid, then further back and lower, looking down its
-        # length: the near rows still legible, the far ones running off into the distance
-        (t_out + 3.0, stage.at(stage.width * 0.45, 12.0), -20, 35, 9.0, 40),
-        (t_out + 6.5, stage.at(stage.width * 0.5, 12.0), -30, 28, 16.0, 40),
-        (t_out + 8.5, stage.at(stage.width * 0.5, 12.0), -30, 28, 16.0, 40),
+        # low and close over the left end, a few grasps legible, the rest running off
+        (0.0, stage.at(1.0, 1.5), 25, 18, 1.6, 40),
+        (5.0, stage.at(2.2, 3.0), 18, 22, 2.8, 40),
+        # rising and pulling back while drifting right
+        (11.0, stage.at(w * 0.3, 5.5), 5, 34, 5.5, 40),
+        # settling down on about a third of the grid's columns and its first rows, every
+        # cell legible, the grid running on out of frame on every side
+        (16.0, end, -8, 42, 4.6, 40),
+        (19.0, end, -10, 44, 4.8, 40),
     ]
 
 

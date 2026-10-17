@@ -15,7 +15,7 @@ Usage (grasping env):
   python make_grasp_stage.py --set showcase --skip-export --width 1600 --samples 32
   python make_grasp_stage.py --set all --skip-export --low     # low, slanting, 16:9
   python make_grasp_stage.py --set showcase --skip-export --pose oor   # out-of-reach gestures
-  python make_grasp_stage.py --set all --skip-export --low --pose anim   # the overview video's stage
+  python make_grasp_stage.py --set all --skip-export --low --pose flex   # the overview video's stage
 
 Writes <out-dir>/stage_<set>[_<pose>][_low_o<orbit>][_c<cols>_r<rows>].png, the suffixes
 naming a posture other than in-reach, the low view and the framed cells; the raw render,
@@ -125,7 +125,7 @@ def main():
     p.add_argument("--orbit", type=float, help="degrees the camera swings round from the grid's azimuth")
     p.add_argument("--aspect", type=float, help="fixed frame width over height; the frame is then not cropped")
     p.add_argument("--first-row", choices=("far", "near"), default="far")
-    p.add_argument("--pose", choices=("ir", "oor", "both", "anim"), default="ir",
+    p.add_argument("--pose", choices=("ir", "oor", "both", "anim", "flex"), default="ir",
                    help="the in-reach grasp, the out-of-reach gesture, both, wrist on wrist, or every "
                         "cell ready to go from one to the other (for overview_video.py; implies --save-blend)")
     p.add_argument("--low", action="store_true",

@@ -83,6 +83,23 @@ def skeleton_transforms(hand, skeleton, joint_radius, bone_radius):
     return spheres, cylinders
 
 
+PALM = [0, 5, 9, 13, 17]  # the wrist and the four fingers' knuckles: the hand's rigid part
+
+
+def palm_aligned(hand, onto):
+    """
+    `hand` (21, 3) turned and moved, as one rigid body, so its palm (PALM) best fits
+    `onto`'s (Kabsch): its fingers keep their own bend, set on the other hand's palm.
+    """
+    hand, onto = np.asarray(hand, float), np.asarray(onto, float)
+    p, q = hand[PALM], onto[PALM]
+    pc, qc = p.mean(axis=0), q.mean(axis=0)
+    u, _, vt = np.linalg.svd((p - pc).T @ (q - qc))
+    d = np.sign(np.linalg.det(vt.T @ u.T))
+    rot = vt.T @ np.diag([1.0, 1.0, d]) @ u.T
+    return (hand - pc) @ rot.T + qc
+
+
 def skeleton_points(hand, skeleton, per_bone=4):
     """Points along a hand's bones, joints included, in Blender's axes: (N, 3)."""
     p = np.array(hand) @ np.array(Y_UP_TO_Z_UP).T

@@ -7,7 +7,7 @@ Runs inside Blender, not the grasping env:
           [--width 4000] [--samples 128] [--fov 20]
           [--rows level|packed] [--frame-cols 0 11] [--frame-rows 0 10] [--save-blend]
           [--elevation 15] [--orbit 35] [--aspect 1.7778] [--first-row near|far]
-          [--pose ir|oor|both|anim]
+          [--pose ir|oor|both|anim|flex]
 
 Each cell is its object in the object's default orientation with one grasp around it,
 so every column shows one object the same way round and the hands reaching it from
@@ -22,7 +22,12 @@ made before it, wrist on the same wrist; --pose both draws the out-of-reach hand
 thin ghost under the in-reach one, each in-reach joint tinted by how far it moved. Cells
 are laid out to clear both postures, so all of them show every cell in the same place.
 
---pose anim builds the stage for the overview video: every cell set to go from out of
+--pose flex keeps the in-reach grasp's palm but bends its fingers as out of reach:
+the out-of-reach gesture fitted onto the grasp by the palm alone (bl_hand.palm_aligned),
+so it sits round the object as the grasp does, the object solid -- the overview video's
+stage.
+
+--pose anim builds the stage for the earlier overview video: every cell set to go from out of
 reach to in reach (bl_hand.OOR_TO_IR) -- the hand in its out-of-reach gesture with the
 in-reach grasp as a shape key, the object a ghost, the residual gesture ready to fade
 in -- for overview_video.py to key. Each part carries its role ("object", "hand",
@@ -57,7 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_common import (FLOOR_DROP, add_floor, add_lights, add_object, direction, fit_camera,  # noqa: E402
                        look_at, material, ramp_color, reset_scene, screen_axes, script_args,
                        world_verts)
-from bl_hand import (add_skeleton, oor_to_ir_cell, oor_to_ir_materials, skeleton_points,  # noqa: E402
+from bl_hand import (add_skeleton, oor_to_ir_cell, oor_to_ir_materials, palm_aligned, skeleton_points,  # noqa: E402
                      tint_material)
 from org_style import (BONE_HEX, GHOST_HEX, GHOST_SCALE, JOINT_HEX, OBJECT_HEX,  # noqa: E402
                        OFFSET_MAX_CM, OFFSET_RAMP)
@@ -81,6 +86,8 @@ def build_cell(name, spec, column, cell, scenes, mats, pose):
     """
     obj = add_object(scenes / f"{column['object']}.npz", cell["obj_rot"], cell["obj_trans"], mats["obj"])
     shown = cell["hand_oor"] if pose in ("oor", "anim") else cell["hand"]
+    if pose == "flex":
+        shown = palm_aligned(cell["hand_oor"], cell["hand"])
     if pose == "anim":
         moving, residual = oor_to_ir_cell(cell, spec, mats)
         hand = moving + residual
@@ -216,7 +223,7 @@ def parse_args():
                    help="degrees the camera swings round the stage from the grid's own azimuth")
     p.add_argument("--aspect", type=float, help="frame width over height (default: fit the framed cells)")
     p.add_argument("--first-row", choices=("far", "near"), default="far")
-    p.add_argument("--pose", choices=("ir", "oor", "both", "anim"), default="ir",
+    p.add_argument("--pose", choices=("ir", "oor", "both", "anim", "flex"), default="ir",
                    help="the in-reach grasp, the out-of-reach gesture, both, wrist on wrist, "
                         "or every cell ready to go from one to the other")
     return script_args(p)
