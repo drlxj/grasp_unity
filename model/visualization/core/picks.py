@@ -58,16 +58,16 @@ HERO_ROWS = (
     "s7/alarmclock/20250725_094247/all_trials.json",    # 2.55 cm
     "s6/banana/20250724_161328/all_trials.json",        # 8.96 cm, the second largest
 )
-# Compatibility: one participant's mug in two orientations, each seen out of reach with
-# the gesture made for it, then the posture frozen at the same replacement object, the
-# cracker box: turned down at a distance in the first orientation, accepted at a
-# distance and then failed in reach in the second. Of the mug sessions with one object
-# both ways, the one whose object reads in both (the s10 flashlight, the negatives
-# close-ups', points straight at the eye in the second) and whose hand stays clear of
-# the mug (not s4's camera).
+# Compatibility: the two kinds of negative, each a session's own object out of reach with
+# the gesture made for it, then that posture frozen at a replacement object that did not
+# fit: one turned down at a distance (incompatible), one accepted at a distance and then
+# failed in reach (wrong orientation). Picked for being read at a glance, not for a
+# shared object: both objects of a pair have a shape known on sight and face the eye
+# with most of it (a cracker box or a mug turned edge-on reads as a grey block), the hand
+# stays clear of each in view, and neither repeats the rows' objects but the bottle.
 HERO_GESTURES = (
-    dict(session="s15/mug/20250731_102734/all_trials.json", no=1),  # cracker box, turned down
-    dict(session="s15/mug/20250731_102751/all_trials.json", no=5),  # cracker box, wrong orientation
+    dict(session="s14/teapot/20250730_175817/all_trials.json", no=3),          # water bottle
+    dict(session="s7/gamecontroller/20250725_100127/all_trials.json", no=1),   # hammer
 )
 
 

@@ -5,7 +5,7 @@ core/export_hero.py's poses, for tools/compose_hero.py to lay out.
 Runs inside Blender:
   blender -b --factory-startup --python render_hero.py -- --scenes <scenes_hero>
           --out <dir> [--panels row0 gesture1 ...] [--height 900] [--samples 128]
-          [--heat warm|violet] [--far 1.0]
+          [--heat warm|violet] [--light key|flat] [--far 0.7]
 writes <dir>/<panel>.png, each ASPECT[kind] wide to 1 tall.
 
 Every panel is seen through the participant's eyes: from where the headset was at that
@@ -34,15 +34,29 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bl_common  # noqa: E402
-from bl_common import (Y_UP_TO_Z_UP, add_lights, add_object, look_at, material, new_camera,  # noqa: E402
+from bl_common import (LIGHTS, Y_UP_TO_Z_UP, add_object, direction, look_at, material, new_camera,  # noqa: E402
                        ramp_color, reset_scene, script_args, world_verts)
 from bl_hand import add_skeleton  # noqa: E402
 from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX  # noqa: E402
 
 ASPECT = dict(row=1.0, gesture=1.0)  # width to height, per kind of panel
 FILL = 0.90    # share of the frame's limiting dimension the hand and object span
-FAR_M = 1.0    # an object out of reach (presented ~1.9 m off) is shown this far from the eye
+FAR_M = 0.7    # an object out of reach (presented ~1.9 m off) is shown this far from the eye
 BEHIND = 180.0  # the camera's azimuth, for the lights: the eye is behind the hand
+
+# The light, by --light. `flat` is bl_common's, the stage's; `key` gives the faces of an
+# object apart: one strong sun from the side and above, little fill or world light, and
+# ambient occlusion darkening the object's creases and inner faces. Azimuths are from
+# the camera's, as bl_common.LIGHTS gives them.
+LIGHTINGS = {
+    "flat": dict(suns=LIGHTS, world=0.18, ao=0.0),
+    "key": dict(suns={
+        "key": dict(azimuth=-95.0, elevation=35.0, strength=3.6, angle=4.0, shadow=True),
+        "fill": dict(azimuth=70.0, elevation=15.0, strength=0.2, angle=30.0, shadow=False),
+        "rim": dict(azimuth=160.0, elevation=40.0, strength=0.9, angle=15.0, shadow=False),
+    }, world=0.05, ao=0.85),
+}
+AO_DISTANCE = 0.04  # m: the reach of the occlusion, about a finger's width
 
 # The contact colouring: each surface point by its distance to the nearest of the 21
 # joints, full at near_cm and fading to the object's grey by far_cm. Joints sit inside
@@ -59,6 +73,39 @@ HEAT_RAMPS = {
 def add_hand(hand, spec):
     return add_skeleton(hand, spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
                         material("Joint", JOINT_HEX, 0.3), material("Bone", BONE_HEX, 0.35))
+
+
+def add_lights(lighting):
+    for name, spec in lighting["suns"].items():
+        light = bpy.data.lights.new(name, "SUN")
+        light.energy = spec["strength"]
+        light.angle = math.radians(spec["angle"])
+        light.use_shadow = spec["shadow"]
+        obj = bpy.data.objects.new(name, light)
+        bpy.context.scene.collection.objects.link(obj)
+        look_at(obj, direction(BEHIND + spec["azimuth"], spec["elevation"]))
+    bpy.context.scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = lighting["world"]
+
+
+def occluded(mat, amount):
+    """The material's base colour darkened by ambient occlusion, by `amount` (0 to 1)."""
+    if amount <= 0:
+        return mat
+    tree = mat.node_tree
+    base = tree.nodes["Principled BSDF"].inputs["Base Color"]
+    ao = tree.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = AO_DISTANCE
+    ao.samples = 16
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+    mix.inputs["Factor"].default_value = amount
+    if base.is_linked:
+        tree.links.new(base.links[0].from_socket, mix.inputs["A"])
+    else:
+        mix.inputs["A"].default_value = base.default_value
+    tree.links.new(ao.outputs["AO"], mix.inputs["B"])
+    tree.links.new(mix.outputs["Result"], base)
+    return mat
 
 
 def heat_material():
@@ -103,8 +150,8 @@ def place(args, pose, mat):
     return add_object(args.scenes / f"{pose['object']}.npz", pose["obj_rot"], trans.tolist(), mat)
 
 
-def grey():
-    return material("Object", OBJECT_HEX, 0.55, 0.3)
+def grey(args):
+    return occluded(material("Object", OBJECT_HEX, 0.55, 0.3), LIGHTINGS[args.light]["ao"])
 
 
 def panels(spec):
@@ -122,8 +169,8 @@ def panels(spec):
 
 def build(args, spec, pose, heat=False):
     if not heat:
-        return add_hand(pose["hand"], spec) + [place(args, pose, grey())]
-    obj = place(args, pose, heat_material())
+        return add_hand(pose["hand"], spec) + [place(args, pose, grey(args))]
+    obj = place(args, pose, occluded(heat_material(), LIGHTINGS[args.light]["ao"]))
     obj.data = obj.data.copy()  # the colours are this object's alone
     bpy.context.view_layer.update()
     d = paint_heat(obj, pose["hand"], HEAT_RAMPS[args.heat])
@@ -168,6 +215,7 @@ def main():
     p.add_argument("--height", type=int, default=900)
     p.add_argument("--samples", type=int, default=128)
     p.add_argument("--heat", choices=sorted(HEAT_RAMPS), default="warm")
+    p.add_argument("--light", choices=sorted(LIGHTINGS), default="key")
     p.add_argument("--far", type=float, default=FAR_M, help="metres an object out of reach is shown from the eye")
     args = script_args(p)
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
@@ -184,7 +232,7 @@ def main():
         print(f"PANEL {name}", flush=True)
         target, fov = from_eye(np.vstack([world_verts(o) for o in parts]), eye, ASPECT[kind])
         look_at(new_camera(scene, fov), Vector(eye), target)
-        add_lights(BEHIND)
+        add_lights(LIGHTINGS[args.light])
         scene.render.resolution_y = args.height
         scene.render.resolution_x = round(args.height * ASPECT[kind])
         scene.render.filepath = str(args.out / f"{name}.png")
