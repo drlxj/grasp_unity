@@ -43,27 +43,31 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
               trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
-# The overview figure (Demo 1).
+# The overview figure (Demo 1), seen through the participant's eyes.
 #
 # Out of reach / in reach: three target trials by how far the hand moved between its
 # out-of-reach gesture and its in-reach grasp (pose_offsets.csv mean_cm; over the 1710
 # target trials: mean 2.47 cm, 0.25 to 9.24): one that barely moved, one at the mean,
-# one that moved the most. The few below the water bottle's 0.45 cm are spheres and a
-# plate, whose grasp says little about the hand; the lid's 9.24 cm is the largest of all,
-# the hand opening wide over it out of reach and coming down on the knob.
+# one that moved about the most. Each with the hand well clear of the object in view out
+# of reach (18 degrees or more between the object and the nearest joint): reaching out,
+# a hand often covers the object it is aimed at, and the two then read as one, as if
+# already held -- which ruled out the lid with the largest offset (9.24 cm). Spheres and
+# the plate are left out of the small ones, their grasp saying little about the hand.
 HERO_ROWS = (
     "s20/waterbottle/20250801_172122/all_trials.json",  # 0.45 cm
-    "s4/alarmclock/20250724_101713/all_trials.json",    # 2.48 cm
-    "s18/disklid/20250801_134436/all_trials.json",      # 9.24 cm
+    "s7/alarmclock/20250725_094247/all_trials.json",    # 2.55 cm
+    "s6/banana/20250724_161328/all_trials.json",        # 8.96 cm, the second largest
 )
-# Compatibility: one participant's mug in two orientations, the posture frozen at each
-# meeting an object accepted (ok) and one not (no) -- turned down at a distance in the
-# first orientation, accepted at a distance and then failed in reach in the second. The
-# second session is the negatives close-ups' (SWAPS).
+# Compatibility: one participant's mug in two orientations, each seen out of reach with
+# the gesture made for it, then the posture frozen at the same replacement object, the
+# cracker box: turned down at a distance in the first orientation, accepted at a
+# distance and then failed in reach in the second. Of the mug sessions with one object
+# both ways, the one whose object reads in both (the s10 flashlight, the negatives
+# close-ups', points straight at the eye in the second) and whose hand stays clear of
+# the mug (not s4's camera).
 HERO_GESTURES = (
-    dict(session="s10/mug/20250729_102645/all_trials.json", ok=1, no=5),   # headphones, bowl
-    dict(session=SWAPS[0]["rel_path"], ok=SWAPS[0]["trials"]["oor_yes_ir_yes"],
-         no=SWAPS[0]["trials"]["oor_yes_ir_no"]),                           # cracker box, flashlight
+    dict(session="s15/mug/20250731_102734/all_trials.json", no=1),  # cracker box, turned down
+    dict(session="s15/mug/20250731_102751/all_trials.json", no=5),  # cracker box, wrong orientation
 )
 
 
