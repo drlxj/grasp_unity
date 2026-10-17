@@ -71,6 +71,11 @@ HERO_GESTURES = (
 )
 
 
+# The lineup beside the overview video: the object whose participants' gestures differ
+# most (core/export_lineup.py, at its default orientation) among those known on sight.
+LINEUP_OBJECT = "wineglass"
+
+
 def pick_negatives(n):
     """
     Sessions in which the one frozen posture drew all three outcomes from its replacement
