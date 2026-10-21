@@ -17,7 +17,8 @@ cells.
 
 Each cell is a crop of its panel to what the panel shows (crop_box, from the boxes
 render_hero writes, since the floor fills every frame), the two left ones one crop for
-both, so their hand matches; the camera, and the frozen hand before it,
+both, so their hand matches. The floor fades out towards a cell's edges (FEATHER), the
+hand and object laid back over it as rendered without it (faded), so a cell has no edge; the camera, and the frozen hand before it,
 stay as they are -- only how far each cell is enlarged differs. The verdict marks sit in
 the labels, next to their object's name, and the objects keep their grey.
 
@@ -58,6 +59,7 @@ SEP = 0.26            # between the halves, the line in its middle
 TITLE = 0.22
 SMALL_H = (S - LABEL - GAP) / 2
 MARGIN = 0.06         # round a cell's content, as a share of its crop
+FEATHER = 0.16        # how far in from a cell's edges the floor fades, as a share of its shorter side
 FONT_PT, BAR_PT = 8.0, 5.5
 BAR = dict(w=0.42, h=0.045, right=0.08, bottom=0.12)  # the contact bar, inside the in-reach cell
 NAMES = {"alarmclock": "Alarm clock", "mug": "Mug", "waterbottle": "Water bottle", "gamecontroller": "Game controller",
@@ -85,6 +87,24 @@ def crop_box(boxes, aspect, size):
     cx = np.clip((x0 + x1) / 2, w / 2, size[0] - w / 2)
     cy = np.clip((y0 + y1) / 2, h / 2, size[1] - h / 2)
     return tuple(int(round(v)) for v in (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+
+
+def faded(full, content, box):
+    """
+    The crop `box` of a panel with its floor fading to nothing towards the edges, and the
+    hand and object (`content`, the panel rendered without the floor) laid over it whole.
+    """
+    full, content = full.crop(box), content.crop(box)
+    w, h = full.size
+    f = FEATHER * min(w, h)
+    x, y = np.arange(w)[None, :], np.arange(h)[:, None]
+    t = np.clip(np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) / f, 0.0, 1.0)
+    edge = t * t * (3 - 2 * t)  # smoothstep
+    rgba = np.asarray(full).astype(np.float32)
+    rgba[:, :, 3] *= edge
+    out = Image.fromarray(rgba.round().astype(np.uint8))
+    out.alpha_composite(content)
+    return out
 
 
 def arrow(fig, x0, x1, y):
@@ -148,10 +168,9 @@ def compose(args):
     # Out-of-reach / In-reach: one crop for both, so the hand matches.
     text(fig, [("Out-of-reach / In-reach", INK)], half / 2, title_y)
     ir = "ir" if args.no_heat else "ir_heat"
-    left = [load("oor"), load(ir)]
-    box = crop_box([boxes["oor"], boxes[ir]], 1.0, left[0].size)
-    for k, im in enumerate(left):
-        cell(fig, im.crop(box), k * (S + ARROW), y0, S, S)
+    box = crop_box([boxes["oor"], boxes[ir]], 1.0, load("oor").size)
+    for k, panel in enumerate(("oor", ir)):
+        cell(fig, faded(load(panel), load(f"{panel}_content"), box), k * (S + ARROW), y0, S, S)
     arrow(fig, S + pad, S + ARROW - pad, y0 + S / 2)
     if not args.no_heat:
         contact_bar(fig, half - BAR["right"] - BAR["w"], y0 + BAR["bottom"])
@@ -165,7 +184,7 @@ def compose(args):
 
     def put(panel, x, y, w, h):
         im = load(panel)
-        cell(fig, im.crop(crop_box([boxes[panel]], w / h, im.size)), x, y, w, h)
+        cell(fig, faded(im, load(f"{panel}_content"), crop_box([boxes[panel]], w / h, im.size)), x, y, w, h)
 
     put("ir", right_x, y0, S, S)
     text(fig, [(name(poses["ir"]["object"]), INK)], right_x + S / 2, LABEL / 2)

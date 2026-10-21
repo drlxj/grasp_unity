@@ -15,8 +15,12 @@ Under everything, a floor (add_ground) just below the lowest hand or object with
 reach, faintly tiled, fading out with distance and catching the shadows, so that near
 and far read as near and far, not as small and large. An object out of reach is set
 down on it, FLOOR_FAR_M across the floor from the eye in the direction it was
-presented, so it is not lost in the distance. It fills every frame, so each panel's content is also written as a box in
-pixels to <dir>/boxes.json, for the figure to crop by.
+presented, so it is not lost in the distance.
+
+The floor fills every frame, so each panel is also rendered without it, as
+<dir>/<panel>_content.png, for the figure to fade the floor out at a cell's edges and
+lay the hand and object back over it; and its content is written as a box in pixels to
+<dir>/boxes.json, for the figure to crop by.
 
   oor          out of reach: the gesture, the mug where it was presented
   ir           in reach: the grasp (also the compatibility half's base: the grasp frozen)
@@ -312,7 +316,7 @@ def main():
         parts = build(args, spec, hand, pose, heat)
         cam = new_camera(scene, fov)
         look_at(cam, Vector(eye), target)
-        add_ground(floor_z)
+        ground = add_ground(floor_z)
         add_lights(LIGHTINGS[args.light])
         aspect = ASPECT.get(name, 1.0)
         scene.render.resolution_y = args.height
@@ -321,7 +325,10 @@ def main():
         bpy.context.view_layer.update()
         boxes[name] = content_box(scene, cam, parts)
         bpy.ops.render.render(write_still=True)
-        print(f"PANEL {name} -> {scene.render.filepath}", flush=True)
+        ground.hide_render = True
+        scene.render.filepath = str(args.out / f"{name}_content.png")
+        bpy.ops.render.render(write_still=True)
+        print(f"PANEL {name} -> {args.out / name}.png, _content.png", flush=True)
     boxes_path.write_text(json.dumps(boxes, indent=1), encoding="utf-8")
 
 
