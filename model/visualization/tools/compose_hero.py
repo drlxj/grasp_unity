@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """
 The overview figure (Demo 1), laid out from blender/render_hero.py's panels: one mug,
-every cell seen through the participant's eyes from the same camera.
+every panel seen through the participant's eyes from the same camera, the two halves
+equally wide and parted by a thin line.
 
   Out-of-reach / In-reach   the gesture with the mug out of reach, beside the grasp with
                             the mug in reach, its surface coloured by contact (a small bar
                             in the cell, near to far)
-  Compatibility             the grasp frozen and the mug out of reach again ("Mug"); beside
-                            it, the same hand and a replacement turned down at a distance
+  Compatibility             the grasp frozen, the mug in hand ("Mug"); beside it, stacked,
+                            the same hand and a replacement turned down at a distance
                             ("✗ <object>"), and one accepted at a distance and failed in
-                            reach, out of reach and in reach side by side ("✓→✗ <object>")
+                            reach, out of reach and in reach side by side, a small mark
+                            over each ("✓→✗ <object>")
 
-The two halves are parted by a thin line; the verdict marks sit in the labels, next to
-their object's name, and the objects keep their grey. The small red and amber cells
-are one crop of the camera's frame, the same for all three (crop_window), so their hand
-is the base's, larger: the camera, and the hand before it, stay as they are.
+Each cell is a crop of its panel to what the panel shows (crop_box), the two left ones
+one crop for both, so their hand matches; the camera, and the frozen hand before it,
+stay as they are -- only how far each cell is enlarged differs. The verdict marks sit in
+the labels, next to their object's name, and the objects keep their grey.
 
 Usage (grasping env, from visualization/):
   python tools/compose_hero.py [--panels <render dir>] [--scenes <scenes_hero>] [--no-heat]
@@ -40,16 +42,18 @@ import paths  # noqa: E402
 from org_style import (CHECK, CONTACT_RAMP, CROSS, FONT, INK, INK_SOFT, OBJECT_HEX, SURFACE,  # noqa: E402
                        VERDICT_HEX, style)
 
-# Inches. A big cell is S square; the red and amber cells stack beside the base, each an
-# image H tall and a label band under it, the amber one also MARK_BAND above for its
-# halves' marks, so the two together are as tall as the base and its label.
-S = 1.55
+# Inches. Each half is two cells of S wide: on the left two squares; on the right the
+# base square and, beside it, a column as wide: the red cell over the amber one, each SMALL_H
+# tall with a label band under it, the amber cell split in two with MARK_BAND over it, the
+# column as tall as the base and its label.
+S = 1.62
 LABEL = 0.17
 MARK_BAND = 0.11
 GAP = 0.02
 SEP = 0.26            # between the halves, the line in its middle
 TITLE = 0.22
-H = (S - LABEL - MARK_BAND - GAP) / 2
+SMALL_H = (S - LABEL - MARK_BAND - GAP) / 2
+MARGIN = 0.06         # round a cell's content, as a share of its crop
 FONT_PT, SMALL_PT, BAR_PT = 8.0, 7.0, 5.5
 BAR = dict(w=0.42, h=0.045, right=0.08, bottom=0.12)  # the contact bar, inside the in-reach cell
 NAMES = {"alarmclock": "Alarm clock", "mug": "Mug", "waterbottle": "Water bottle", "gamecontroller": "Game controller",
@@ -61,31 +65,22 @@ def name(obj):
     return NAMES.get(obj, obj.capitalize())
 
 
-def crop_window(images, margin=0.08):
+def crop_box(images, aspect):
     """
-    (left, top, side) in pixels of the square frames: the square round everything drawn in
-    any of `images` (same-size RGBA, or wider ones centred on that square), plus margin.
+    (left, top, right, bottom) in pixels: the box of the given aspect round everything
+    drawn in any of `images` (RGBA, one size), plus MARGIN; it may run past the frame,
+    which crops as transparent.
     """
-    side = images[0].height
-    box = np.array([side, side, 0, 0])
+    box = None
     for im in images:
-        a = np.asarray(im)[:, :, 3] > 8
-        x0 = (im.width - side) // 2
-        a = a[:, x0:x0 + side]
-        ys, xs = np.nonzero(a)
-        box = np.array([min(box[0], xs.min()), min(box[1], ys.min()), max(box[2], xs.max()), max(box[3], ys.max())])
-    half = max(box[2] - box[0], box[3] - box[1]) * (1 + margin) / 2
+        ys, xs = np.nonzero(np.asarray(im)[:, :, 3] > 8)
+        b = np.array([xs.min(), ys.min(), xs.max(), ys.max()], float)
+        box = b if box is None else np.array([*np.minimum(box[:2], b[:2]), *np.maximum(box[2:], b[2:])])
+    w, h = box[2] - box[0], box[3] - box[1]
+    w, h = max(w, h * aspect), max(h, w / aspect)
+    w, h = w * (1 + 2 * MARGIN), h * (1 + 2 * MARGIN)
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    half = min(half, side / 2)
-    cx, cy = np.clip(cx, half, side - half), np.clip(cy, half, side - half)
-    return int(cx - half), int(cy - half), int(2 * half)
-
-
-def cropped(image, window, aspect=1.0):
-    """The window of a square frame; of a wider one, the window widened to `aspect` about its centre."""
-    left, top, side = window
-    left += (image.width - image.height) // 2 - round(side * (aspect - 1) / 2)
-    return image.crop((left, top, left + round(side * aspect), top + side))
+    return tuple(int(round(v)) for v in (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
 
 
 def cell(fig, image, x, y, w, h):
@@ -129,44 +124,48 @@ def compose(args):
     style()
     load = lambda n: Image.open(args.panels / f"{n}.png").convert("RGBA")  # noqa: E731
     poses = json.loads((args.scenes / "hero.json").read_text(encoding="utf-8"))["poses"]
-    left_w = 2 * S + GAP
-    right_x = left_w + SEP
-    side_x = right_x + S + GAP  # the red and amber cells
-    width = side_x + 2 * H + GAP
+    half = 2 * S + GAP
+    right_x = half + SEP
+    side_x = right_x + S + GAP
+    width = right_x + half
     height = LABEL + S + TITLE
     fig = plt.figure(figsize=(width, height))
     y0 = LABEL  # the big cells' bottom
     title_y = y0 + S + TITLE / 2
 
-    # Out-of-reach / In-reach.
-    text(fig, [("Out-of-reach / In-reach", INK)], left_w / 2, title_y)
-    cell(fig, load("oor"), 0.0, y0, S, S)
-    cell(fig, load("ir" if args.no_heat else "ir_heat"), S + GAP, y0, S, S)
+    # Out-of-reach / In-reach: one crop for both, so the hand matches.
+    text(fig, [("Out-of-reach / In-reach", INK)], half / 2, title_y)
+    left = [load("oor"), load("ir" if args.no_heat else "ir_heat")]
+    box = crop_box(left, 1.0)
+    for k, im in enumerate(left):
+        cell(fig, im.crop(box), k * (S + GAP), y0, S, S)
     if not args.no_heat:
-        contact_bar(fig, 2 * S + GAP - BAR["right"] - BAR["w"], y0 + BAR["bottom"])
+        contact_bar(fig, half - BAR["right"] - BAR["w"], y0 + BAR["bottom"])
 
-    fig.add_artist(Line2D([left_w + SEP / 2] * 2, [y0, y0 + S], transform=fig.dpi_scale_trans,
+    fig.add_artist(Line2D([half + SEP / 2] * 2, [y0, y0 + S], transform=fig.dpi_scale_trans,
                           color=INK_SOFT, linewidth=0.5, alpha=0.6))
 
-    # Compatibility.
-    text(fig, [("Compatibility", INK)], (right_x + width) / 2, title_y)
-    cell(fig, load("base"), right_x, y0, S, S)
-    text(fig, [(name(poses["oor"]["object"]), INK)], right_x + S / 2, LABEL / 2)
-
+    # Compatibility: each cell its own crop.
+    text(fig, [("Compatibility", INK)], right_x + half / 2, title_y)
     red, amber = poses["red"], poses["amber_far"]
-    small = {n: load(n) for n in ("red", "amber_far", "amber_near")}
-    window = crop_window(list(small.values()))
-    red_y = y0 + S - H  # top of the column
-    cell(fig, cropped(small["red"], window, 2.0), side_x, red_y, 2 * H, H)
+
+    def put(panel, x, y, w, h):
+        im = load(panel)
+        cell(fig, im.crop(crop_box([im], w / h)), x, y, w, h)
+
+    put("ir", right_x, y0, S, S)
+    text(fig, [(name(poses["ir"]["object"]), INK)], right_x + S / 2, LABEL / 2)
+    red_y = y0 + S - SMALL_H
+    put("red", side_x, red_y, S, SMALL_H)
     text(fig, [(CROSS + " ", VERDICT_HEX[red["verdict"]]), (name(red["object"]), INK)],
-         side_x + H, red_y - LABEL / 2)
-    amber_y = y0
+         side_x + S / 2, red_y - LABEL / 2)
+    w = (S - GAP) / 2
     for k, (panel, mark) in enumerate((("amber_far", CHECK), ("amber_near", CROSS))):
-        x = side_x + k * (H + GAP)
-        cell(fig, cropped(small[panel], window), x, amber_y, H, H)
-        text(fig, [(mark, VERDICT_HEX[amber["verdict"]])], x + H / 2, amber_y + H + MARK_BAND / 2, size=SMALL_PT)
+        x = side_x + k * (w + GAP)
+        put(panel, x, y0, w, SMALL_H)
+        text(fig, [(mark, VERDICT_HEX[amber["verdict"]])], x + w / 2, y0 + SMALL_H + MARK_BAND / 2, size=SMALL_PT)
     text(fig, [(f"{CHECK}→{CROSS} ", VERDICT_HEX[amber["verdict"]]), (name(amber["object"]), INK)],
-         side_x + H + GAP / 2, amber_y - LABEL / 2)
+         side_x + S / 2, LABEL / 2)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     for suffix in (".png", ".pdf"):

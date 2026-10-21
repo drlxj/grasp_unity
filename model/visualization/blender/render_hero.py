@@ -4,7 +4,7 @@ core/export_hero.py's poses, for tools/compose_hero.py to lay out.
 
 Runs inside Blender:
   blender -b --factory-startup --python render_hero.py -- --scenes <scenes_hero>
-          --out <dir> [--panels ir base ...] [--height 900] [--samples 128]
+          --out <dir> [--panels ir red ...] [--height 1400] [--samples 128]
           [--heat warm|violet] [--light key|flat] [--far 0.7]
 writes <dir>/<panel>.png, each ASPECT[panel] wide to 1 tall (1 if not listed).
 
@@ -15,16 +15,16 @@ No floor; an object out of reach is brought along the line of sight to FAR_M fro
 eye, so it stays where it was seen but is not lost in the distance.
 
   oor          out of reach: the gesture, the mug where it was presented
-  ir           in reach: the grasp
+  ir           in reach: the grasp (also the compatibility half's base: the grasp frozen)
   ir_heat      the same, the mug's surface coloured by distance to the nearest joint
                (CONTACT)
-  base         the grasp frozen, the mug out of reach again where it was presented
   red          the frozen grasp and a replacement turned down at a distance, out of reach
   amber_far    the frozen grasp and a replacement accepted at a distance, out of reach ...
   amber_near   ... and brought within reach, where it failed
 
-The frozen grasp is ir's hand in all four compatibility panels, the same posture in the
-same place before the same camera.
+The frozen grasp is ir's hand in every compatibility panel, the same posture in the
+same place before the same camera. The figure crops each panel to what it shows, so
+they render at a height to spare.
 """
 import argparse
 import json
@@ -43,7 +43,7 @@ from bl_common import (LIGHTS, Y_UP_TO_Z_UP, add_object, direction, look_at, mat
 from bl_hand import add_skeleton  # noqa: E402
 from org_style import BONE_HEX, CONTACT_CM, CONTACT_RAMP, JOINT_HEX, OBJECT_HEX  # noqa: E402
 
-ASPECT = dict(red=2.0)  # width to height, per panel (1 if not listed): the same vertical view
+ASPECT = {}  # width to height, per panel (1 if not listed): the same vertical view
 FILL = 0.90    # share of the frame's limiting dimension the hand and object span
 FAR_M = 0.7    # an object out of reach (presented ~1.9 m off) is shown this far from the eye
 BEHIND = 180.0  # the camera's azimuth, for the lights: the eye is behind the hand
@@ -158,7 +158,7 @@ def panels(spec):
     p = spec["poses"]
     held = p["ir"]["hand"]
     return dict(oor=(p["oor"]["hand"], p["oor"], False), ir=(held, p["ir"], False), ir_heat=(held, p["ir"], True),
-                base=(held, p["oor"], False), red=(held, p["red"], False),
+                red=(held, p["red"], False),
                 amber_far=(held, p["amber_far"], False), amber_near=(held, p["amber_near"], False))
 
 
@@ -207,7 +207,7 @@ def main():
     p.add_argument("--scenes", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--panels", nargs="+", help="every panel whose name starts with one of these")
-    p.add_argument("--height", type=int, default=900)
+    p.add_argument("--height", type=int, default=1400)
     p.add_argument("--samples", type=int, default=128)
     p.add_argument("--heat", choices=sorted(HEAT_RAMPS), default="warm")
     p.add_argument("--light", choices=sorted(LIGHTINGS), default="key")
