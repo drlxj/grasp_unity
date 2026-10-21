@@ -43,32 +43,15 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
               trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
-# The overview figure (Demo 1), seen through the participant's eyes.
-#
-# Out of reach / in reach: three target trials by how far the hand moved between its
-# out-of-reach gesture and its in-reach grasp (pose_offsets.csv mean_cm; over the 1710
-# target trials: mean 2.47 cm, 0.25 to 9.24): one that barely moved, one at the mean,
-# one that moved about the most. Each with the hand well clear of the object in view out
-# of reach (18 degrees or more between the object and the nearest joint): reaching out,
-# a hand often covers the object it is aimed at, and the two then read as one, as if
-# already held -- which ruled out the lid with the largest offset (9.24 cm). Spheres and
-# the plate are left out of the small ones, their grasp saying little about the hand.
-HERO_ROWS = (
-    "s20/waterbottle/20250801_172122/all_trials.json",  # 0.45 cm
-    "s7/alarmclock/20250725_094247/all_trials.json",    # 2.55 cm
-    "s6/banana/20250724_161328/all_trials.json",        # 8.96 cm, the second largest
-)
-# Compatibility: the two kinds of negative, each a session's own object out of reach with
-# the gesture made for it, then that posture frozen at a replacement object that did not
-# fit: one turned down at a distance (incompatible), one accepted at a distance and then
-# failed in reach (wrong orientation). Picked for being read at a glance, not for a
-# shared object: both objects of a pair have a shape known on sight and face the eye
-# with most of it (a cracker box or a mug turned edge-on reads as a grey block), the hand
-# stays clear of each in view, and neither repeats the rows' objects but the bottle.
-HERO_GESTURES = (
-    dict(session="s14/teapot/20250730_175817/all_trials.json", no=3),          # water bottle
-    dict(session="s7/gamecontroller/20250725_100127/all_trials.json", no=1),   # hammer
-)
+# The overview figure (Demo 1): one mug session, seen through the participant's eyes --
+# its gesture out of reach and grasp in reach, then that grasp frozen and shown the mug
+# out of reach again and two replacement objects that did not fit: one turned down at a
+# distance (red) and one accepted at a distance and failed in reach (amber). Of the ten
+# mug sessions with both kinds, the one where everything reads at a glance before the one
+# camera: the mug shows its handle out of reach, the frozen hand stays clear of the
+# objects in view, and both replacements have a shape known on sight (s10's stapler and
+# flashlight shrink to a dot at a distance; s13's mug hides behind the hand).
+HERO = dict(session="s20/mug/20250801_170445/all_trials.json", red=5, amber=1)  # banana, alarm clock
 
 
 # The lineup beside the overview video: the object whose participants' gestures differ

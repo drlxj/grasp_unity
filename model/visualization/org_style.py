@@ -77,6 +77,13 @@ RENDER_DIM = 1.5
 OFFSET_RAMP = ["#a592dd", "#8a72d2", "#6f55bf", "#573fa3", "#402d80"]
 OFFSET_MAX_CM = 4.0  # where the ramp tops out; per-joint means run 1.0-3.5 cm
 
+# Contact on an object's surface (the overview figure, in reach): each point by its
+# distance to the nearest hand joint, OBJECT_HEX at CONTACT_CM[1] and beyond, along the
+# ramp to its last stop at CONTACT_CM[0]. Warm, apart from the verdict hues and the
+# offset ramp.
+CONTACT_RAMP = ("#f0c75e", "#e0702e", "#b52a2a")
+CONTACT_CM = (1.0, 3.0)
+
 INK = "#1a1a1a"
 INK_SOFT = "#5c5c5c"
 GRID = "#e4e4e2"

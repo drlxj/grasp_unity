@@ -4,23 +4,27 @@ core/export_hero.py's poses, for tools/compose_hero.py to lay out.
 
 Runs inside Blender:
   blender -b --factory-startup --python render_hero.py -- --scenes <scenes_hero>
-          --out <dir> [--panels row0 gesture1 ...] [--height 900] [--samples 128]
+          --out <dir> [--panels ir base ...] [--height 900] [--samples 128]
           [--heat warm|violet] [--light key|flat] [--far 0.7]
-writes <dir>/<panel>.png, each ASPECT[kind] wide to 1 tall.
+writes <dir>/<panel>.png, each ASPECT[panel] wide to 1 tall (1 if not listed).
 
-Every panel is seen through the participant's eyes: from where the headset was at that
-frame, turned and zoomed so the hand and object fill about FILL of the frame, upright
-(the head's roll left out). The poses are as recorded, no floor; an object out of reach
-is brought along the line of sight to FAR_M from the eye, so it stays where it was seen
-but is not lost in the distance.
+Every panel is seen through the participant's eyes, from one camera: the poses are each
+relative to the headset at their own frame, so the camera stands at the origin, upright,
+turned and zoomed once to hold every panel's hand and object within FILL of the frame.
+No floor; an object out of reach is brought along the line of sight to FAR_M from the
+eye, so it stays where it was seen but is not lost in the distance.
 
-  row<k>_oor       out of reach: the gesture, the object where it was presented
-  row<k>_ir        in reach: the grasp
-  row<k>_ir_heat   the same, the object's surface coloured by distance to the nearest
-                   hand joint (CONTACT)
-  gesture<g>       out of reach: the session's own object, the gesture made for it
-  gesture<g>_no    out of reach: the posture frozen at a replacement object that did not
-                   fit
+  oor          out of reach: the gesture, the mug where it was presented
+  ir           in reach: the grasp
+  ir_heat      the same, the mug's surface coloured by distance to the nearest joint
+               (CONTACT)
+  base         the grasp frozen, the mug out of reach again where it was presented
+  red          the frozen grasp and a replacement turned down at a distance, out of reach
+  amber_far    the frozen grasp and a replacement accepted at a distance, out of reach ...
+  amber_near   ... and brought within reach, where it failed
+
+The frozen grasp is ir's hand in all four compatibility panels, the same posture in the
+same place before the same camera.
 """
 import argparse
 import json
@@ -37,9 +41,9 @@ import bl_common  # noqa: E402
 from bl_common import (LIGHTS, Y_UP_TO_Z_UP, add_object, direction, look_at, material, new_camera,  # noqa: E402
                        ramp_color, reset_scene, script_args, world_verts)
 from bl_hand import add_skeleton  # noqa: E402
-from org_style import BONE_HEX, JOINT_HEX, OBJECT_HEX  # noqa: E402
+from org_style import BONE_HEX, CONTACT_CM, CONTACT_RAMP, JOINT_HEX, OBJECT_HEX  # noqa: E402
 
-ASPECT = dict(row=1.0, gesture=1.0)  # width to height, per kind of panel
+ASPECT = dict(red=2.0)  # width to height, per panel (1 if not listed): the same vertical view
 FILL = 0.90    # share of the frame's limiting dimension the hand and object span
 FAR_M = 0.7    # an object out of reach (presented ~1.9 m off) is shown this far from the eye
 BEHIND = 180.0  # the camera's azimuth, for the lights: the eye is behind the hand
@@ -61,9 +65,9 @@ AO_DISTANCE = 0.04  # m: the reach of the occlusion, about a finger's width
 # The contact colouring: each surface point by its distance to the nearest of the 21
 # joints, full at near_cm and fading to the object's grey by far_cm. Joints sit inside
 # the finger, so a finger resting on the surface leaves its joint ~1 cm off it.
-CONTACT = dict(near_cm=1.0, far_cm=3.0)
+CONTACT = dict(near_cm=CONTACT_CM[0], far_cm=CONTACT_CM[1])
 HEAT_RAMPS = {
-    "warm": ("#f0c75e", "#e0702e", "#b52a2a"),
+    "warm": CONTACT_RAMP,
     "violet": ("#d9b8e8", "#a65cc8", "#6a1f9a"),
 }
 
@@ -137,16 +141,11 @@ def paint_heat(obj, hand, ramp):
 
 # --------------------------------------------------------------------------- panels
 
-def to_blender(p):
-    return np.array(Y_UP_TO_Z_UP) @ np.asarray(p)
-
-
 def place(args, pose, mat):
     """The pose's object, an object out of reach brought to FAR_M along the line of sight."""
-    eye, trans = np.array(pose["eye"]), np.array(pose["obj_trans"])
-    off = trans - eye
-    if np.linalg.norm(off) > args.far:
-        trans = eye + off / np.linalg.norm(off) * args.far
+    trans = np.array(pose["obj_trans"])
+    if np.linalg.norm(trans) > args.far:
+        trans = trans / np.linalg.norm(trans) * args.far
     return add_object(args.scenes / f"{pose['object']}.npz", pose["obj_rot"], trans.tolist(), mat)
 
 
@@ -155,27 +154,23 @@ def grey(args):
 
 
 def panels(spec):
-    """{panel name: (kind, pose, builder)} for every panel the scene holds."""
-    out = {}
-    for k, row in enumerate(spec["rows"]):
-        out[f"row{k}_oor"] = ("row", row["oor"], lambda a, p=row["oor"]: build(a, spec, p))
-        out[f"row{k}_ir"] = ("row", row["ir"], lambda a, p=row["ir"]: build(a, spec, p))
-        out[f"row{k}_ir_heat"] = ("row", row["ir"], lambda a, p=row["ir"]: build(a, spec, p, heat=True))
-    for g, gesture in enumerate(spec["gestures"]):
-        out[f"gesture{g}"] = ("gesture", gesture["target"], lambda a, p=gesture["target"]: build(a, spec, p))
-        out[f"gesture{g}_no"] = ("gesture", gesture["no"], lambda a, p=gesture["no"]: build(a, spec, p))
-    return out
+    """{panel name: (hand, object pose, heat)}."""
+    p = spec["poses"]
+    held = p["ir"]["hand"]
+    return dict(oor=(p["oor"]["hand"], p["oor"], False), ir=(held, p["ir"], False), ir_heat=(held, p["ir"], True),
+                base=(held, p["oor"], False), red=(held, p["red"], False),
+                amber_far=(held, p["amber_far"], False), amber_near=(held, p["amber_near"], False))
 
 
-def build(args, spec, pose, heat=False):
+def build(args, spec, hand, pose, heat=False):
     if not heat:
-        return add_hand(pose["hand"], spec) + [place(args, pose, grey(args))]
+        return add_hand(hand, spec) + [place(args, pose, grey(args))]
     obj = place(args, pose, occluded(heat_material(), LIGHTINGS[args.light]["ao"]))
     obj.data = obj.data.copy()  # the colours are this object's alone
     bpy.context.view_layer.update()
-    d = paint_heat(obj, pose["hand"], HEAT_RAMPS[args.heat])
+    d = paint_heat(obj, hand, HEAT_RAMPS[args.heat])
     print(f"  contact on the {pose['object']}: nearest joint {d.min():.2f} cm off the surface", flush=True)
-    return add_hand(pose["hand"], spec) + [obj]
+    return add_hand(hand, spec) + [obj]
 
 
 # --------------------------------------------------------------------------- render
@@ -222,22 +217,31 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     spec = json.loads((args.scenes / "hero.json").read_text(encoding="utf-8"))
     every = panels(spec)
-    for name, (kind, pose, builder) in every.items():
+
+    # One camera for all: fit to every panel's hand and object at once.
+    points = []
+    for hand, pose, _ in every.values():
+        fresh_scene(8)
+        parts = build(args, spec, hand, pose)
+        bpy.context.view_layer.update()
+        points.append(np.vstack([world_verts(o) for o in parts]))
+    eye = np.zeros(3)
+    target, fov = from_eye(np.vstack(points), eye, 1.0)
+    print(f"CAMERA fov {fov:.1f}", flush=True)
+
+    for name, (hand, pose, heat) in every.items():
         if args.panels and not any(name.startswith(x) for x in args.panels):
             continue
         scene = fresh_scene(args.samples)
-        parts = builder(args)
-        bpy.context.view_layer.update()
-        eye = to_blender(pose["eye"])
-        print(f"PANEL {name}", flush=True)
-        target, fov = from_eye(np.vstack([world_verts(o) for o in parts]), eye, ASPECT[kind])
+        build(args, spec, hand, pose, heat)
         look_at(new_camera(scene, fov), Vector(eye), target)
         add_lights(LIGHTINGS[args.light])
+        aspect = ASPECT.get(name, 1.0)
         scene.render.resolution_y = args.height
-        scene.render.resolution_x = round(args.height * ASPECT[kind])
+        scene.render.resolution_x = round(args.height * aspect)
         scene.render.filepath = str(args.out / f"{name}.png")
         bpy.ops.render.render(write_still=True)
-        print(f"  fov {fov:.1f} -> {scene.render.filepath}", flush=True)
+        print(f"PANEL {name} -> {scene.render.filepath}", flush=True)
 
 
 if __name__ == "__main__":
