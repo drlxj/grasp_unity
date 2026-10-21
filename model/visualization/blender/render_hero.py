@@ -11,8 +11,12 @@ writes <dir>/<panel>.png, each ASPECT[panel] wide to 1 tall (1 if not listed).
 Every panel is seen through the participant's eyes, from one camera: the poses are each
 relative to the headset at their own frame, so the camera stands at the origin, upright,
 turned and zoomed once to hold every panel's hand and object within FILL of the frame.
-No floor; an object out of reach is brought along the line of sight to FAR_M from the
-eye, so it stays where it was seen but is not lost in the distance.
+Under everything, a floor (add_ground) just below the lowest hand or object within
+reach, faintly tiled, fading out with distance and catching the shadows, so that near
+and far read as near and far, not as small and large. An object out of reach is set
+down on it, FLOOR_FAR_M across the floor from the eye in the direction it was
+presented, so it is not lost in the distance. It fills every frame, so each panel's content is also written as a box in
+pixels to <dir>/boxes.json, for the figure to crop by.
 
   oor          out of reach: the gesture, the mug where it was presented
   ir           in reach: the grasp (also the compatibility half's base: the grasp frozen)
@@ -38,14 +42,16 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bl_common  # noqa: E402
-from bl_common import (LIGHTS, Y_UP_TO_Z_UP, add_object, direction, look_at, material, new_camera,  # noqa: E402
-                       ramp_color, reset_scene, script_args, world_verts)
-from bl_hand import add_skeleton  # noqa: E402
+from bl_common import (LIGHTS, Y_UP_TO_Z_UP, add_object, direction, hex_to_linear, look_at, material,  # noqa: E402
+                       new_camera, ramp_color, reset_scene, script_args, world_verts)
+from bl_hand import add_skeleton, skeleton_points  # noqa: E402
 from org_style import BONE_HEX, CONTACT_CM, CONTACT_RAMP, JOINT_HEX, OBJECT_HEX  # noqa: E402
 
-ASPECT = {}  # width to height, per panel (1 if not listed): the same vertical view
+ASPECT = dict(red=2.4)  # width to height, per panel (1 if not listed): the same vertical view, wider
 FILL = 0.90    # share of the frame's limiting dimension the hand and object span
-FAR_M = 0.7    # an object out of reach (presented ~1.9 m off) is shown this far from the eye
+FAR_M = 0.7    # negative_clips: an object out of reach (~1.9 m off) brought this far along the line of sight
+FLOOR_FAR_M = 1.0  # here: an object out of reach brought this far across the floor
+OUT_OF_REACH_M = 1.0  # an object further from the eye than this was out of reach
 BEHIND = 180.0  # the camera's azimuth, for the lights: the eye is behind the hand
 
 # The light, by --light. `flat` is bl_common's, the stage's; `key` gives the faces of an
@@ -61,6 +67,10 @@ LIGHTINGS = {
     }, world=0.05, ao=0.85),
 }
 AO_DISTANCE = 0.04  # m: the reach of the occlusion, about a finger's width
+
+# The floor: DROP under the lowest hand or object within reach, tiles TILE square in two
+# greys a shade off the page, fading out between FADE metres from the eye.
+GROUND = dict(drop=0.01, tile=0.05, fade=(0.9, 2.2), hexes=("#efeeea", "#e6e4df"))
 
 # The contact colouring: each surface point by its distance to the nearest of the 21
 # joints, full at near_cm and fading to the object's grey by far_cm. Joints sit inside
@@ -112,6 +122,49 @@ def occluded(mat, amount):
     return mat
 
 
+def add_ground(z):
+    """The floor at height z (Blender's), ahead of the eye at the origin."""
+    bpy.ops.mesh.primitive_plane_add(size=8.0, location=(0.0, -3.5, z))
+    ground = bpy.context.active_object
+    mat = bpy.data.materials.new("Ground")
+    mat.use_nodes = True
+    tree = mat.node_tree
+    bsdf, out = tree.nodes["Principled BSDF"], tree.nodes["Material Output"]
+    bsdf.inputs["Roughness"].default_value = 0.9
+    geo = tree.nodes.new("ShaderNodeNewGeometry")
+    tiles = tree.nodes.new("ShaderNodeTexChecker")
+    tiles.inputs["Scale"].default_value = 1.0 / GROUND["tile"]
+    tiles.inputs["Color1"].default_value, tiles.inputs["Color2"].default_value = map(hex_to_linear, GROUND["hexes"])
+    tree.links.new(geo.outputs["Position"], tiles.inputs["Vector"])
+    tree.links.new(tiles.outputs["Color"], bsdf.inputs["Base Color"])
+    dist = tree.nodes.new("ShaderNodeVectorMath")
+    dist.operation = "LENGTH"
+    tree.links.new(geo.outputs["Position"], dist.inputs[0])
+    fade = tree.nodes.new("ShaderNodeMapRange")
+    fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = GROUND["fade"]
+    fade.inputs["To Min"].default_value, fade.inputs["To Max"].default_value = 1.0, 0.0
+    tree.links.new(dist.outputs["Value"], fade.inputs["Value"])
+    clear, mix = tree.nodes.new("ShaderNodeBsdfTransparent"), tree.nodes.new("ShaderNodeMixShader")
+    tree.links.new(fade.outputs["Result"], mix.inputs[0])
+    tree.links.new(clear.outputs[0], mix.inputs[1])
+    tree.links.new(bsdf.outputs[0], mix.inputs[2])
+    tree.links.new(mix.outputs[0], out.inputs["Surface"])
+    ground.data.materials.append(mat)
+    return ground
+
+
+def content_box(scene, cam, parts):
+    """The parts' extent in the rendered frame, in pixels, top left origin."""
+    from bpy_extras.object_utils import world_to_camera_view
+
+    pts = np.vstack([world_verts(o) for o in parts])
+    pts = pts[::max(1, len(pts) // 20000)]
+    uv = np.array([world_to_camera_view(scene, cam, Vector(q))[:2] for q in pts])
+    w, h = scene.render.resolution_x, scene.render.resolution_y
+    return [float(uv[:, 0].min() * w), float((1 - uv[:, 1].max()) * h),
+            float(uv[:, 0].max() * w), float((1 - uv[:, 1].min()) * h)]
+
+
 def heat_material():
     """Base colour from each vertex's 'contact' colour, as paint_heat paints it."""
     mat = material("Contact", OBJECT_HEX, 0.55, 0.3)
@@ -141,12 +194,20 @@ def paint_heat(obj, hand, ramp):
 
 # --------------------------------------------------------------------------- panels
 
-def place(args, pose, mat):
-    """The pose's object, an object out of reach brought to FAR_M along the line of sight."""
-    trans = np.array(pose["obj_trans"])
-    if np.linalg.norm(trans) > args.far:
-        trans = trans / np.linalg.norm(trans) * args.far
-    return add_object(args.scenes / f"{pose['object']}.npz", pose["obj_rot"], trans.tolist(), mat)
+def place(args, pose, mat, as_recorded=False):
+    """
+    The pose's object; one out of reach (unless as_recorded) brought straight towards the
+    eye to args.far across the floor and set down on it.
+    """
+    obj = add_object(args.scenes / f"{pose['object']}.npz", pose["obj_rot"], pose["obj_trans"], mat)
+    if as_recorded or np.linalg.norm(pose["obj_trans"]) < OUT_OF_REACH_M:
+        return obj
+    bpy.context.view_layer.update()
+    bottom = world_verts(obj)[:, 2].min()
+    loc = obj.location.copy()
+    k = args.far / np.hypot(loc.x, loc.y)
+    obj.location = (loc.x * k, loc.y * k, loc.z + args.floor_z - bottom)
+    return obj
 
 
 def grey(args):
@@ -211,12 +272,22 @@ def main():
     p.add_argument("--samples", type=int, default=128)
     p.add_argument("--heat", choices=sorted(HEAT_RAMPS), default="warm")
     p.add_argument("--light", choices=sorted(LIGHTINGS), default="key")
-    p.add_argument("--far", type=float, default=FAR_M, help="metres an object out of reach is shown from the eye")
+    p.add_argument("--far", type=float, default=FLOOR_FAR_M,
+                   help="metres across the floor an object out of reach is shown from the eye")
     args = script_args(p)
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     spec = json.loads((args.scenes / "hero.json").read_text(encoding="utf-8"))
     every = panels(spec)
+
+    # The floor: just under the lowest hand or object within reach.
+    fresh_scene(8)
+    near = [place(args, pose, grey(args)) for _, pose, _ in every.values()
+            if np.linalg.norm(pose["obj_trans"]) < OUT_OF_REACH_M]
+    bpy.context.view_layer.update()
+    lows = [world_verts(o)[:, 2].min() for o in near]
+    lows += [skeleton_points(hand, spec["skeleton"])[:, 2].min() - spec["joint_radius"] for hand, _, _ in every.values()]
+    args.floor_z = float(min(lows)) - GROUND["drop"]
 
     # One camera for all: fit to every panel's hand and object at once.
     points = []
@@ -227,21 +298,31 @@ def main():
         points.append(np.vstack([world_verts(o) for o in parts]))
     eye = np.zeros(3)
     target, fov = from_eye(np.vstack(points), eye, 1.0)
-    print(f"CAMERA fov {fov:.1f}", flush=True)
+    floor_z = args.floor_z
+    lowest = float(np.vstack(points)[:, 2].min())
+    print(f"CAMERA fov {fov:.1f}; floor {-floor_z:.2f} m under the eye, the lowest point "
+          f"{lowest - floor_z:+.3f} m off it", flush=True)
+    boxes_path = args.out / "boxes.json"
+    boxes = json.loads(boxes_path.read_text(encoding="utf-8")) if boxes_path.exists() else {}
 
     for name, (hand, pose, heat) in every.items():
         if args.panels and not any(name.startswith(x) for x in args.panels):
             continue
         scene = fresh_scene(args.samples)
-        build(args, spec, hand, pose, heat)
-        look_at(new_camera(scene, fov), Vector(eye), target)
+        parts = build(args, spec, hand, pose, heat)
+        cam = new_camera(scene, fov)
+        look_at(cam, Vector(eye), target)
+        add_ground(floor_z)
         add_lights(LIGHTINGS[args.light])
         aspect = ASPECT.get(name, 1.0)
         scene.render.resolution_y = args.height
         scene.render.resolution_x = round(args.height * aspect)
         scene.render.filepath = str(args.out / f"{name}.png")
+        bpy.context.view_layer.update()
+        boxes[name] = content_box(scene, cam, parts)
         bpy.ops.render.render(write_still=True)
         print(f"PANEL {name} -> {scene.render.filepath}", flush=True)
+    boxes_path.write_text(json.dumps(boxes, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

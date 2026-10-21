@@ -10,11 +10,14 @@ equally wide and parted by a thin line.
   Compatibility             the grasp frozen, the mug in hand ("Mug"); beside it, stacked,
                             the same hand and a replacement turned down at a distance
                             ("✗ <object>"), and one accepted at a distance and failed in
-                            reach, out of reach and in reach side by side, a small mark
-                            over each ("✓→✗ <object>")
+                            reach, out of reach and in reach side by side ("✓→✗ <object>")
 
-Each cell is a crop of its panel to what the panel shows (crop_box), the two left ones
-one crop for both, so their hand matches; the camera, and the frozen hand before it,
+Small arrows lead from out of reach to in reach, and from the base to the red and amber
+cells.
+
+Each cell is a crop of its panel to what the panel shows (crop_box, from the boxes
+render_hero writes, since the floor fills every frame), the two left ones one crop for
+both, so their hand matches; the camera, and the frozen hand before it,
 stay as they are -- only how far each cell is enlarged differs. The verdict marks sit in
 the labels, next to their object's name, and the objects keep their grey.
 
@@ -35,6 +38,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import FancyArrowPatch  # noqa: E402
 from PIL import Image  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -42,19 +46,19 @@ import paths  # noqa: E402
 from org_style import (CHECK, CONTACT_RAMP, CROSS, FONT, INK, INK_SOFT, OBJECT_HEX, SURFACE,  # noqa: E402
                        VERDICT_HEX, style)
 
-# Inches. Each half is two cells of S wide: on the left two squares; on the right the
-# base square and, beside it, a column as wide: the red cell over the amber one, each SMALL_H
-# tall with a label band under it, the amber cell split in two with MARK_BAND over it, the
-# column as tall as the base and its label.
-S = 1.62
+# Inches. Each half is two cells of S wide with ARROW between them: on the left two
+# squares; on the right the base square and, beside it, a column as wide: the red cell
+# over the amber one, each SMALL_H tall with a label band under it, the amber cell split
+# in two, the column as tall as the base and its label.
+S = 1.55
 LABEL = 0.17
-MARK_BAND = 0.11
 GAP = 0.02
+ARROW = 0.16          # between two cells an arrow joins
 SEP = 0.26            # between the halves, the line in its middle
 TITLE = 0.22
-SMALL_H = (S - LABEL - MARK_BAND - GAP) / 2
+SMALL_H = (S - LABEL - GAP) / 2
 MARGIN = 0.06         # round a cell's content, as a share of its crop
-FONT_PT, SMALL_PT, BAR_PT = 8.0, 7.0, 5.5
+FONT_PT, BAR_PT = 8.0, 5.5
 BAR = dict(w=0.42, h=0.045, right=0.08, bottom=0.12)  # the contact bar, inside the in-reach cell
 NAMES = {"alarmclock": "Alarm clock", "mug": "Mug", "waterbottle": "Water bottle", "gamecontroller": "Game controller",
          "crackerbox": "Cracker box", "spherelarge": "Large sphere", "spheresmall": "Small sphere",
@@ -65,22 +69,28 @@ def name(obj):
     return NAMES.get(obj, obj.capitalize())
 
 
-def crop_box(images, aspect):
+def crop_box(boxes, aspect, size):
     """
-    (left, top, right, bottom) in pixels: the box of the given aspect round everything
-    drawn in any of `images` (RGBA, one size), plus MARGIN; it may run past the frame,
-    which crops as transparent.
+    (left, top, right, bottom) in pixels: the box of the given aspect round all of
+    `boxes` (each the same), plus MARGIN, kept inside a frame of `size` (w, h) -- moved in,
+    or if need be shrunk about the content's centre.
     """
-    box = None
-    for im in images:
-        ys, xs = np.nonzero(np.asarray(im)[:, :, 3] > 8)
-        b = np.array([xs.min(), ys.min(), xs.max(), ys.max()], float)
-        box = b if box is None else np.array([*np.minimum(box[:2], b[:2]), *np.maximum(box[2:], b[2:])])
-    w, h = box[2] - box[0], box[3] - box[1]
+    b = np.array(boxes, float)
+    x0, y0, x1, y1 = b[:, 0].min(), b[:, 1].min(), b[:, 2].max(), b[:, 3].max()
+    w, h = x1 - x0, y1 - y0
     w, h = max(w, h * aspect), max(h, w / aspect)
     w, h = w * (1 + 2 * MARGIN), h * (1 + 2 * MARGIN)
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    shrink = min(1.0, size[0] / w, size[1] / h)
+    w, h = w * shrink, h * shrink
+    cx = np.clip((x0 + x1) / 2, w / 2, size[0] - w / 2)
+    cy = np.clip((y0 + y1) / 2, h / 2, size[1] - h / 2)
     return tuple(int(round(v)) for v in (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+
+
+def arrow(fig, x0, x1, y):
+    """A small arrow from inches (x0, y) to (x1, y)."""
+    fig.add_artist(FancyArrowPatch((x0, y), (x1, y), transform=fig.dpi_scale_trans, arrowstyle="-|>",
+                                   mutation_scale=6, linewidth=0.7, color=INK_SOFT, shrinkA=0, shrinkB=0))
 
 
 def cell(fig, image, x, y, w, h):
@@ -124,21 +134,25 @@ def compose(args):
     style()
     load = lambda n: Image.open(args.panels / f"{n}.png").convert("RGBA")  # noqa: E731
     poses = json.loads((args.scenes / "hero.json").read_text(encoding="utf-8"))["poses"]
-    half = 2 * S + GAP
+    boxes = json.loads((args.panels / "boxes.json").read_text(encoding="utf-8"))
+    half = 2 * S + ARROW
     right_x = half + SEP
-    side_x = right_x + S + GAP
+    side_x = right_x + S + ARROW
     width = right_x + half
     height = LABEL + S + TITLE
     fig = plt.figure(figsize=(width, height))
     y0 = LABEL  # the big cells' bottom
     title_y = y0 + S + TITLE / 2
+    pad = 0.03  # between an arrow's ends and the cells
 
     # Out-of-reach / In-reach: one crop for both, so the hand matches.
     text(fig, [("Out-of-reach / In-reach", INK)], half / 2, title_y)
-    left = [load("oor"), load("ir" if args.no_heat else "ir_heat")]
-    box = crop_box(left, 1.0)
+    ir = "ir" if args.no_heat else "ir_heat"
+    left = [load("oor"), load(ir)]
+    box = crop_box([boxes["oor"], boxes[ir]], 1.0, left[0].size)
     for k, im in enumerate(left):
-        cell(fig, im.crop(box), k * (S + GAP), y0, S, S)
+        cell(fig, im.crop(box), k * (S + ARROW), y0, S, S)
+    arrow(fig, S + pad, S + ARROW - pad, y0 + S / 2)
     if not args.no_heat:
         contact_bar(fig, half - BAR["right"] - BAR["w"], y0 + BAR["bottom"])
 
@@ -151,7 +165,7 @@ def compose(args):
 
     def put(panel, x, y, w, h):
         im = load(panel)
-        cell(fig, im.crop(crop_box([im], w / h)), x, y, w, h)
+        cell(fig, im.crop(crop_box([boxes[panel]], w / h, im.size)), x, y, w, h)
 
     put("ir", right_x, y0, S, S)
     text(fig, [(name(poses["ir"]["object"]), INK)], right_x + S / 2, LABEL / 2)
@@ -160,12 +174,12 @@ def compose(args):
     text(fig, [(CROSS + " ", VERDICT_HEX[red["verdict"]]), (name(red["object"]), INK)],
          side_x + S / 2, red_y - LABEL / 2)
     w = (S - GAP) / 2
-    for k, (panel, mark) in enumerate((("amber_far", CHECK), ("amber_near", CROSS))):
-        x = side_x + k * (w + GAP)
-        put(panel, x, y0, w, SMALL_H)
-        text(fig, [(mark, VERDICT_HEX[amber["verdict"]])], x + w / 2, y0 + SMALL_H + MARK_BAND / 2, size=SMALL_PT)
+    for k, panel in enumerate(("amber_far", "amber_near")):
+        put(panel, side_x + k * (w + GAP), y0, w, SMALL_H)
     text(fig, [(f"{CHECK}→{CROSS} ", VERDICT_HEX[amber["verdict"]]), (name(amber["object"]), INK)],
          side_x + S / 2, LABEL / 2)
+    for y in (red_y + SMALL_H / 2, y0 + SMALL_H / 2):
+        arrow(fig, right_x + S + pad, side_x - pad, y)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     for suffix in (".png", ".pdf"):
