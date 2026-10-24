@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
 """
-The negatives close-ups' poses (Demo 3), written out for blender/negative_clips.py: one
-session's frozen posture and the objects it met, each seen through the participant's
-eyes, from the trial's out-of-reach frame to its in-reach one.
+The negatives close-ups' poses (Demo 3), written out for blender/negative_clips.py: for
+each of core.picks.NEGATIVES, a mug posture as it was frozen and shown a replacement it
+turned down at a distance, seen through the participant's eyes, with that session's own
+mug before it as the positive it was formed for.
 
-The session and its trials are core.picks.SWAPS[0]: clip 0 the posture's own object, as
-the reference, then the replacements turned down at a distance and failed in reach (the
-one accepted both times is left out: the close-ups show the negatives).
+Each clip at the replacement trial's out-of-reach frame, relative to the wrist there, in
+the world's axes (y up, the participant facing +z):
 
-Within a trial everything is placed relative to one fixed point, the wrist at the
-out-of-reach frame, in the world's axes (y up, the participant facing +z), so a hand
-that reaches out moves. Per clip:
-
-  eye                 where the headset was at the out-of-reach frame
-  hand_oor, obj_oor   the gesture and the object (rot, trans) as judged at a distance
-  hand_ir, obj_ir     the same as judged within reach; null if never brought there
-  verdict, oor_label, ir_label
+  eye           where the headset was
+  hand          the frozen posture (21, 3)
+  obj           the replacement (rot, trans), as presented
+  mug           the session's mug (rot, trans): turned as it was presented in trial 0,
+                standing where the replacement stands, so the one takes the other's place
+  object, trial, verdict
 
 and the marks' font, `mark_font`.
-
-The recording has the object jump from out of reach to within reach between two
-frames: the move between the two poses is the renderer's.
 
 Writes <out>/negatives.json and <out>/<object>.npz (each object's mesh, once).
 
@@ -39,32 +34,23 @@ import paths  # noqa: E402  (puts model/ on sys.path)
 
 import dataset_utils  # noqa: E402
 from core import picks  # noqa: E402
-from core.export_hero import eye, load, session  # noqa: E402
+from core.export_hero import eye, load  # noqa: E402
 from org_style import BONE_RADIUS, JOINT_RADIUS, font_path, verdict_of  # noqa: E402
-
-R = dataset_utils.R_UNITY2PYTHON.numpy()
 
 
 def clip(rel_path, index, sources, out_dir):
     t = load(rel_path, index, sources, out_dir)
-    raw = session(rel_path)[index]
-    wrist = lambda f: np.array(raw["gestures"]["jointsPositionWorld"][f][0])  # noqa: E731
-    origin = wrist(t.oor_frame)
-
-    def at(f):
-        shift = R @ (wrist(f) - origin)  # this frame's wrist from the fixed one
-        return (t.hand[f] + shift).round(6).tolist(), dict(rot=t.obj_rot[f].round(6).tolist(),
-                                                           trans=(t.obj_trans[f] + shift).round(6).tolist())
-
-    hand_oor, obj_oor = at(t.oor_frame)
-    hand_ir, obj_ir = at(t.ir_frame) if t.ir_frame is not None else (None, None)
-    e = eye(rel_path, index, t.oor_frame)
+    mug = load(rel_path, 0, sources, out_dir)
+    f = t.oor_frame
+    e = eye(rel_path, index, f)
     verdict = str(verdict_of(t.oor_label, t.ir_label))
-    print(f"  {index}: {t.object_name:<12} {verdict:<18} {np.linalg.norm(np.array(obj_oor['trans']) - e):.2f} m"
-          + (f" -> {np.linalg.norm(np.array(obj_ir['trans']) - e):.2f} m" if obj_ir else ", never in reach"))
-    return dict(trial=index, object=t.object_name, verdict=verdict, oor_label=int(t.oor_label),
-                ir_label=int(t.ir_label), eye=e.round(6).tolist(),
-                hand_oor=hand_oor, obj_oor=obj_oor, hand_ir=hand_ir, obj_ir=obj_ir)
+    if verdict != "incompatible":
+        sys.exit(f"{rel_path} trial {index} ({t.object_name}) is {verdict}, not turned down at a distance")
+    trans = t.obj_trans[f].round(6).tolist()
+    print(f"  {rel_path} {index}: {t.object_name:<12} {np.linalg.norm(t.obj_trans[f] - e):.2f} m from the eye")
+    return dict(trial=index, object=t.object_name, verdict=verdict, eye=e.round(6).tolist(),
+                hand=t.hand[f].round(6).tolist(), obj=dict(rot=t.obj_rot[f].round(6).tolist(), trans=trans),
+                mug=dict(object=mug.object_name, rot=mug.obj_rot[mug.oor_frame].round(6).tolist(), trans=trans))
 
 
 def main():
@@ -73,12 +59,9 @@ def main():
     args = p.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     sources = dataset_utils.load_object_sources()
-    swap = picks.SWAPS[0]
-    trials = [0] + [swap["trials"][k] for k in ("oor_no", "oor_yes_ir_no")]
-    print(swap["rel_path"])
     scene = dict(joint_radius=JOINT_RADIUS, bone_radius=BONE_RADIUS, skeleton=dataset_utils.HAND_SKELETON_LINES,
-                 mark_font=font_path(), rel_path=swap["rel_path"],
-                 clips=[clip(swap["rel_path"], i, sources, args.out_dir) for i in trials])
+                 mark_font=font_path(),
+                 clips=[clip(n["rel_path"], n["trial"], sources, args.out_dir) for n in picks.NEGATIVES])
     (args.out_dir / "negatives.json").write_text(json.dumps(scene), encoding="utf-8")
     print(f"wrote {args.out_dir / 'negatives.json'}")
 

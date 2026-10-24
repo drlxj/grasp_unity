@@ -43,6 +43,17 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
               trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
+# The negatives close-ups (Demo 3): replacement objects a mug posture turned down at a
+# distance, one per way a negative can look, each from its own session (rel_path, trial).
+# Picked by eye from the 47 such trials of the mug sessions, seen in first person: one
+# whose shape has nothing of a mug's, one with a mug's handle turned away from the hand
+# (s13 accepted the teapot twice, at other turns), and one that looks like a mug without
+# being one (the only cup any mug posture turned down).
+NEGATIVES = (dict(rel_path="s18/mug/20250801_135840/all_trials.json", trial=4),   # scissors
+             dict(rel_path="s8/mug/20250725_135011/all_trials.json", trial=3),    # teapot
+             dict(rel_path="s5/mug/20250724_133758/all_trials.json", trial=1))    # cup
+
+
 # The overview figure (Demo 1): one mug session, seen through the participant's eyes --
 # its gesture out of reach and grasp in reach, then that grasp frozen and shown the mug
 # out of reach again and two replacement objects that did not fit: one turned down at a
