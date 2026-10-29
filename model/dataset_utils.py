@@ -17,27 +17,36 @@ T_QUAT_UNITY2PYTHON = torch.eye(4)
 T_QUAT_UNITY2PYTHON[1:, 1:] = -R_UNITY2PYTHON
 
 # Lazy imports for heavy deps (ObjectDataset, bps)
-_obj_dataset = None
+_obj_sources = None
 _bps = None
 _R_unity2python = None
 _T_quat_unity2python = None
 
 
 def _get_rigid():
-    global _obj_dataset, _bps, _R_unity2python, _T_quat_unity2python
-    if _obj_dataset is None:
-        from app.obj_dataset import ObjectDataset
-        from app.misc import quaternion_to_matrix
+    """
+    The object lookup tables (obj.npz, obj_hog.npz), the BPS encoder and the Unity-to-Python
+    transforms. The tables are the ones visualization uses (load_object_sources), so the 5
+    objects only obj_hog.npz has are preprocessed too, with the same mesh visualization shows.
+    """
+    global _obj_sources, _bps, _R_unity2python, _T_quat_unity2python
+    if _obj_sources is None:
         from bps_torch.bps import bps_torch
-        _obj_dataset = ObjectDataset()
+        _obj_sources = load_object_sources()
         _bps = bps_torch(bps_type="custom", custom_basis=torch.from_numpy(np.load("./files/bps_new.npz")['basis']).to(torch.float32))
         _R_unity2python = R_UNITY2PYTHON
         _T_quat_unity2python = T_QUAT_UNITY2PYTHON
-    return _obj_dataset, _bps, _R_unity2python, _T_quat_unity2python
+    return _obj_sources, _bps, _R_unity2python, _T_quat_unity2python
 
 
 def convert_unity_to_python(vec, R):
     return torch.einsum("ij,nj->ni", R, vec)
+
+
+def get_rotated_pcl(sources, object_name, rot_matrices):
+    """ObjectDataset.get_pcl for one object, looked up in obj.npz then obj_hog.npz: (N, 1024, 3)."""
+    pcl = get_object_entry(sources, object_name)["pcl"]  # (1, 1024, 3)
+    return torch.einsum("nij, nmj -> nmi", rot_matrices, pcl)
 
 
 def get_object_rotation_matrix(quat_unity, T_quat_unity2python):
@@ -84,7 +93,7 @@ def process_trial_to_features(trial):
     Returns dict with keys: object_name, ir_label, oor_label, hand_pts, obj_pcl, obj_trans, obj_rot_matrix,
     obj_bps, hand_rot_6d, and optionally in_reach_hand (for positive samples).
     """
-    obj_dataset, bps, R, T_quat = _get_rigid()
+    obj_sources, bps, R, T_quat = _get_rigid()
     ir = trial["irLabel"]
     oor = trial["oorLabel"]
     is_in_reach = trial["isInReachFrame"]
@@ -100,7 +109,7 @@ def process_trial_to_features(trial):
     obj_pos_labeled = obj_pos_world[is_labeled]
     obj_rot_labeled = obj_rot_world[is_labeled]
     obj_rot_matrix = get_object_rotation_matrix(obj_rot_labeled, T_quat)
-    obj_pcl = obj_dataset.get_pcl([object_name], obj_rot_matrix)
+    obj_pcl = get_rotated_pcl(obj_sources, object_name, obj_rot_matrix)
     obj_bps = bps.encode(obj_pcl.reshape(-1, 3), feature_type=["dists"])["dists"]
     obj_trans = convert_unity_to_python(torch.tensor([[0.0, 0.0, 0.0]]), R)
 
@@ -164,7 +173,7 @@ def load_trial_sequence(json_path, trial_index=0):
     Load one trial from all_trials.json and return per-frame arrays for visualization.
     Returns: hand_pts (T, 21, 3), obj_pcl (T, 1024, 3), obj_trans (T, 3), object_name.
     """
-    obj_dataset, _, R, T_quat = _get_rigid()
+    obj_sources, _, R, T_quat = _get_rigid()
     with open(json_path, "r") as f:
         trials = json.load(f)
     trial = trials[trial_index]
@@ -182,7 +191,7 @@ def load_trial_sequence(json_path, trial_index=0):
         hand_pts_t = create_hand_pointcloud(leaf_t, root_t, R, with_root=True)
         hand_pts_list.append(hand_pts_t.numpy())
         obj_rot_t = get_object_rotation_matrix(obj_rot_world[t : t + 1], T_quat)
-        obj_pcl_t = obj_dataset.get_pcl([object_name], obj_rot_t)[0]
+        obj_pcl_t = get_rotated_pcl(obj_sources, object_name, obj_rot_t)[0]
         obj_trans_t = convert_unity_to_python((obj_pos_world[t] - root_t).float(), R).squeeze(0)
         obj_pcl_list.append(obj_pcl_t.numpy())
         obj_trans_list.append(obj_trans_t.numpy())
