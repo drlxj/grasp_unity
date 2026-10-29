@@ -258,7 +258,7 @@ def main():
     # Load InferenceNet model
     print("Loading InferenceNet model...")
     model = InferenceNet(**model_config).to('cpu')
-    ckpt = torch.load(r'./files/0025_unityall_hand63_objects25_pos=neg.tar', map_location=torch.device('cpu'))
+    ckpt = torch.load(r'./checkpoints/0025_unityall_hand63_objects25_pos=neg.tar', map_location=torch.device('cpu'))
     model.load_state_dict(ckpt['model_state_dict'])
     model.eval()
     print("Model loaded successfully!")

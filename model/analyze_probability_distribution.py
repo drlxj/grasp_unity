@@ -26,8 +26,8 @@ def load_model():
         model = InferenceNet(**model_config).to('cpu')
         
         # Load checkpoint
-        # ckpt_path = Path('./files/0025_unityall_hand63_objects25_pos=neg.tar')
-        ckpt_path = Path('./files/0025_unityall_hand63_object30_pos=neg.tar')
+        # ckpt_path = Path('./checkpoints/0025_unityall_hand63_objects25_pos=neg.tar')
+        ckpt_path = Path('./checkpoints/0025_unityall_hand63_object30_pos=neg.tar')
         if not ckpt_path.exists():
             print(f"Checkpoint not found: {ckpt_path}")
             print("Please make sure the checkpoint file exists in the files folder")

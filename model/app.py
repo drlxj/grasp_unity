@@ -34,7 +34,7 @@ sock = UdpComms(ip="127.0.0.1", out_queue=data_queue,
 # model = InferenceNet(config=model_config)
 # model.load()
 model = InferenceNet(**model_config).to('cpu')
-ckpt = torch.load(r'./files/0025_unityall_hand63_objects25_pos=neg.tar', map_location=torch.device('cpu'))  # Force loading on CPU
+ckpt = torch.load(r'./checkpoints/0025_unityall_hand63_objects25_pos=neg.tar', map_location=torch.device('cpu'))  # Force loading on CPU
 
 model.load_state_dict(ckpt['model_state_dict'])
 model.eval()
