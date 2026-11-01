@@ -9,7 +9,7 @@ Runs inside Blender:
           --out <dir> [--far 1.0] [--size 1400] [--samples 128]
 writes <dir>/<index>_<object>.png, on render_hero's floor; <index>_<object>_content.png,
 the hand and object alone, for the figure to fade the floor under; and boxes.json, for
-each image where the object and everything in view fall in the frame.
+each image where everything in view falls in the frame.
 
 Everything as render_hero draws the overview figure: the hand frozen in its posture
 relative to the eye, the object brought straight towards the eye across the floor and
@@ -30,7 +30,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_common import look_at, new_camera, script_args, world_verts  # noqa: E402
 from bl_hand import skeleton_points  # noqa: E402
-from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_lights, build, cast_shadows, content_box,  # noqa: E402
+from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_lights, build, cast_shadows,  # noqa: E402
                          fresh_scene, from_eye, points_box)
 
 
@@ -76,7 +76,7 @@ def main():
         scene.render.resolution_x = scene.render.resolution_y = args.size
         bpy.context.view_layer.update()
         name = f"{i}_{c['object']}"
-        boxes[name] = dict(view=points_box(scene, cam, views[c["object"]]), object=content_box(scene, cam, parts[-1:]))
+        boxes[name] = dict(view=points_box(scene, cam, views[c["object"]]))
         scene.render.filepath = str(args.out / f"{name}.png")
         bpy.ops.render.render(write_still=True)
         ground.hide_render = True
