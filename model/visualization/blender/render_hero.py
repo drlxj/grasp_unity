@@ -53,7 +53,6 @@ from org_style import BONE_HEX, CONTACT_CM, CONTACT_RAMP, JOINT_HEX, OBJECT_HEX 
 
 ASPECT = dict(red=2.4)  # width to height, per panel (1 if not listed): the same vertical view, wider
 FILL = 0.90    # share of the frame's limiting dimension the hand and object span
-FAR_M = 0.7    # render_negatives: an object out of reach (~1.9 m off) brought this far along the line of sight
 FLOOR_FAR_M = 1.0  # here: an object out of reach brought this far across the floor
 OUT_OF_REACH_M = 1.0  # an object further from the eye than this was out of reach
 BEHIND = 180.0  # the camera's azimuth, for the lights: the eye is behind the hand
@@ -166,9 +165,13 @@ def add_ground(z):
 
 def content_box(scene, cam, parts):
     """The parts' extent in the rendered frame, in pixels, top left origin."""
+    return points_box(scene, cam, np.vstack([world_verts(o) for o in parts]))
+
+
+def points_box(scene, cam, pts):
+    """The points' extent in the rendered frame, in pixels, top left origin."""
     from bpy_extras.object_utils import world_to_camera_view
 
-    pts = np.vstack([world_verts(o) for o in parts])
     pts = pts[::max(1, len(pts) // 20000)]
     uv = np.array([world_to_camera_view(scene, cam, Vector(q))[:2] for q in pts])
     w, h = scene.render.resolution_x, scene.render.resolution_y

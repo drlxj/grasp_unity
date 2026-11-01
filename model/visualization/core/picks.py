@@ -49,7 +49,7 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
 # whose shape has nothing of a mug's, one with a mug's handle turned away from the hand
 # (s13 accepted the teapot twice, at other turns), and one that looks like a mug without
 # being one (the only cup any mug posture turned down).
-NEGATIVES = (dict(rel_path="s18/mug/20250801_135840/all_trials.json", trial=4),   # scissors
+NEGATIVES = (dict(rel_path="s2/mug/20250723_141721/all_trials.json", trial=1),   # scissors
              dict(rel_path="s8/mug/20250725_135011/all_trials.json", trial=3),    # teapot
              dict(rel_path="s5/mug/20250724_133758/all_trials.json", trial=1))    # cup
 
