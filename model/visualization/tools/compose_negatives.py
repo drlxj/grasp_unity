@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
 The negatives figure (Demo 3), laid out from blender/render_negatives.py's images: side
-by side, each labelled with whom the gesture was made for and what turned it down
-("Mug grasp → ✗ Scissors").
+by side, unlabelled: the page they go on says what they are.
 
 Usage (grasping env, from visualization/):
   python tools/compose_negatives.py [--panels <render dir>] [--scenes <scenes_negatives>] [--out <negatives.png>]
@@ -22,8 +21,8 @@ from PIL import Image  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import paths  # noqa: E402
-from compose_hero import LABEL, cell, text  # noqa: E402
-from org_style import CROSS, INK, SURFACE, VERDICT_HEX, style  # noqa: E402
+from compose_hero import cell  # noqa: E402
+from org_style import SURFACE, style  # noqa: E402
 
 S = 1.55  # inches, a cell's side
 GAP = 0.08
@@ -32,13 +31,10 @@ GAP = 0.08
 def compose(args):
     style()
     clips = json.loads((args.scenes / "negatives.json").read_text(encoding="utf-8"))["clips"]
-    width, height = len(clips) * S + (len(clips) - 1) * GAP, S + LABEL
+    width, height = len(clips) * S + (len(clips) - 1) * GAP, S
     fig = plt.figure(figsize=(width, height))
     for i, c in enumerate(clips):
-        x = i * (S + GAP)
-        cell(fig, Image.open(args.panels / f"{i}_{c['object']}.png").convert("RGBA"), x, LABEL, S, S)
-        text(fig, [(f"{c['target'].capitalize()} grasp → ", INK), (CROSS + " ", VERDICT_HEX[c["verdict"]]),
-                   (c["object"].capitalize(), INK)], x + S / 2, LABEL / 2)
+        cell(fig, Image.open(args.panels / f"{i}_{c['object']}.png").convert("RGBA"), i * (S + GAP), 0, S, S)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     for suffix in (".png", ".pdf"):
         fig.savefig(args.out.with_suffix(suffix), dpi=args.dpi, facecolor=SURFACE)
