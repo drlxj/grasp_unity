@@ -15,7 +15,7 @@ frame.
 Writes <out>/lineup.json and <out>/<object>.npz.
 
 Usage (grasping env, from visualization/):
-  python core/export_lineup.py [--object wineglass] [--out-dir <dir>]
+  python core/export_lineup.py [--object mug] [--out-dir <dir>]
 """
 import argparse
 import itertools

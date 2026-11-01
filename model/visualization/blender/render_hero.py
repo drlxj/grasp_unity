@@ -53,7 +53,7 @@ from org_style import BONE_HEX, CONTACT_CM, CONTACT_RAMP, JOINT_HEX, OBJECT_HEX 
 
 ASPECT = dict(red=2.4)  # width to height, per panel (1 if not listed): the same vertical view, wider
 FILL = 0.90    # share of the frame's limiting dimension the hand and object span
-FAR_M = 0.7    # negative_clips: an object out of reach (~1.9 m off) brought this far along the line of sight
+FAR_M = 0.7    # render_negatives: an object out of reach (~1.9 m off) brought this far along the line of sight
 FLOOR_FAR_M = 1.0  # here: an object out of reach brought this far across the floor
 OUT_OF_REACH_M = 1.0  # an object further from the eye than this was out of reach
 BEHIND = 180.0  # the camera's azimuth, for the lights: the eye is behind the hand

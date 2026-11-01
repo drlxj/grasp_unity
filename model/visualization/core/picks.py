@@ -43,7 +43,7 @@ SWAPS = (dict(rel_path="s10/mug/20250729_102716/all_trials.json",
               trials={"oor_yes_ir_yes": 2, "oor_no": 3, "oor_yes_ir_no": 4}),)
 
 
-# The negatives close-ups (Demo 3): replacement objects a mug posture turned down at a
+# The negatives (Demo 3): replacement objects a mug posture turned down at a
 # distance, one per way a negative can look, each from its own session (rel_path, trial).
 # Picked by eye from the 47 such trials of the mug sessions, seen in first person: one
 # whose shape has nothing of a mug's, one with a mug's handle turned away from the hand
@@ -65,9 +65,10 @@ NEGATIVES = (dict(rel_path="s18/mug/20250801_135840/all_trials.json", trial=4), 
 HERO = dict(session="s20/mug/20250801_170445/all_trials.json", red=5, amber=1)  # banana, alarm clock
 
 
-# The lineup beside the overview video: the object whose participants' gestures differ
-# most (core/export_lineup.py, at its default orientation) among those known on sight.
-LINEUP_OBJECT = "wineglass"
+# The lineup beside the overview video: the mug, the object the overview figure and the
+# negatives start from. At its default orientation (core/export_lineup.py), its
+# participants' grasps differ visibly, if less than the wine glass's.
+LINEUP_OBJECT = "mug"
 
 
 def pick_negatives(n):
