@@ -126,6 +126,13 @@ def occluded(mat, amount):
     return mat
 
 
+def cast_shadows(points, z, lighting):
+    """Where the points' shadows fall, from the lighting's key sun, on a floor at height z."""
+    key = lighting["suns"]["key"]
+    sun = np.array(direction(BEHIND + key["azimuth"], key["elevation"]))
+    return points - sun[None] * ((points[:, 2] - z) / sun[2])[:, None]
+
+
 def add_ground(z):
     """The floor at height z (Blender's), ahead of the eye at the origin."""
     bpy.ops.mesh.primitive_plane_add(size=8.0, location=(0.0, -3.5, z))

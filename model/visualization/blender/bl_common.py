@@ -287,7 +287,11 @@ def color_socket(sockets, name):
 
 def fading(name, hex_color, roughness, prop, low, high):
     """A material whose opacity runs from `low` to `high` as the object's `prop` goes 0 to 1."""
-    mat = material(name, hex_color, roughness)
+    return fade_by(material(name, hex_color, roughness), prop, low, high)
+
+
+def fade_by(mat, prop, low, high):
+    """The material given an opacity running from `low` to `high` as the object's `prop` goes 0 to 1."""
     tree = mat.node_tree
     bsdf, out = tree.nodes["Principled BSDF"], tree.nodes["Material Output"]
     clear = tree.nodes.new("ShaderNodeBsdfTransparent")

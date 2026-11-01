@@ -1,28 +1,31 @@
 """
-One session's frozen posture meeting its replacement objects, close up: the prototype
-of the overview video's compatibility segment, rendered on its own to judge its pace.
+The overview figure's right half as it happens (Demo 1, to lay over the figure): its
+frozen grasp meeting the figure's two replacement objects (core/export_hero.py), seen
+through the participant's eyes as the figure's panels are.
 
 Runs inside Blender:
-  blender -b --factory-startup --python closeup_swap.py -- --scenes <scenes_all>
-          --out <file.mp4> [--turn 5] [--width 1280] [--samples 32] [--stills 2 5 9]
+  blender -b --factory-startup --python closeup_swap.py -- --scenes <scenes_hero>
+          --out <file.mp4> [--turn 5] [--width 1920] [--samples 64] [--stills 2 5 9]
 
-The cell starts as the grid shows it, the session's own object in the hand. Then each
-replacement (core.picks.SWAPS, in core.picks.OUTCOMES' order) takes
-one turn of --turn seconds, its beats as shares of the turn (TURN):
+It starts with the mug in the hand. Then each replacement takes one turn of --turn
+seconds, its beats as shares of the turn (TURN):
 
   in      the last object fades out; the replacement fades in as a ghost, standing where
-          the session's object stood, turned as it was presented out of reach
-  far     the judgement made at a distance pops up over the cell, in ink
-  reach   if it was brought within reach: it moves to where it was held, turns solid
-          and takes its outcome's colour, the hand settling into the posture frozen
-          then; if not, the ghost takes the outcome's colour where it stands
-  near    the judgement in reach replaces the first, in the outcome's colour (one
-          turned down at a distance keeps its cross, now coloured)
+          the mug stood, turned as it was presented out of reach
+  far     the judgement made at a distance pops up in the corner, in ink
+  reach   if it was brought within reach: it moves to where it was held and turns solid;
+          if not, it stays as it is
+  near    the judgement in reach replaces the first, in the outcome's colour (one turned
+          down at a distance keeps its cross, now coloured)
   out     everything of this turn fades
 
-and after the last, the session's own object comes back. Replacements are placed as
-export_grasp_scenes gives them: held poses relative to a wrist on the cell's in-reach
-wrist, by translation only, as the out-of-reach hand is.
+and after the last, the mug comes back. The hand stays frozen throughout, the same in
+every turn, as the figure draws it. The objects keep their grey: the marks carry the
+verdict.
+
+One camera at the eye, upright, still, framing the hand and every object at each of its
+poses, and their shadows; the figure's key light and occlusion. No floor but a shadow catcher under the
+lowest of them, so the frames come out on the page colour with only the shadows on it.
 """
 import argparse
 import json
@@ -34,49 +37,36 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bl_common import (FLOOR_DROP, Y_UP_TO_Z_UP, add_floor, add_lights, add_object, color_socket,  # noqa: E402
-                       drift, hex_to_linear, material, new_camera, object_attr, page_world, reset_scene,
-                       script_args, video_args, world_verts, write_output)
-from bl_hand import OBJECT_GHOST_ALPHA, keyed_skeleton  # noqa: E402
-from org_style import BONE_HEX, INK, JOINT_HEX, OBJECT_HEX, VERDICT_HEX  # noqa: E402
+from bl_common import (Y_UP_TO_Z_UP, add_floor, add_object, fade_by, hex_to_linear, look_at, material,  # noqa: E402
+                       new_camera, object_attr, page_world, script_args, video_args, world_verts, write_output)
+from bl_hand import skeleton_points  # noqa: E402
+from org_style import CHECK, CROSS, INK, OBJECT_HEX, VERDICT_HEX  # noqa: E402
+from render_hero import LIGHTINGS, add_hand, add_lights, cast_shadows, fresh_scene, from_eye, occluded  # noqa: E402
 
-INTRO, OUTRO = 1.0, 1.0  # seconds of the cell as the grid shows it, before and after
+INTRO, OUTRO = 1.0, 1.0  # seconds of the mug in the hand, before and after
 # A turn's beats, as shares of it: (start, end).
 TURN = dict(fade_in=(0.0, 0.1), far=(0.1, 0.16), reach=(0.36, 0.6), near=(0.6, 0.66), fade_out=(0.9, 1.0))
-MARK = dict(size=0.045, above=0.05, pop=0.7)  # metres; above the cell's top; scale it pops from
-CAMERA = dict(orbit=(-75.0, -60.0), elevation=25.0, fov=40.0, margin=1.15)
+ASPECT = 16 / 9
+FILL = 0.92     # of the frame the hand, the objects and their shadows span
+GHOST_ALPHA = 0.35  # a replacement not yet in reach: enough of it to tell what it is
+DROP = 0.04     # m: the shadow catcher under the lowest hand or object
+MARK = dict(depth=0.15, corner=0.80, height=0.16, pop=0.7)  # m before the eye; share of the half-frame; of the frame; scale it pops from
 
 
 # --------------------------------------------------------------------------- look
 
-def shown_material(name, hex_from, hex_to=None, roughness=0.55):
-    """
-    An object that fades: opacity = "shown" x (OBJECT_GHOST_ALPHA .. 1 as "solid" goes
-    0 .. 1), base colour from hex_from to hex_to as "tint" goes 0 .. 1 -- all three
-    custom properties of the object.
-    """
-    mat = material(name, hex_from, roughness, 0.3)
+def shown_material(name):
+    """An object that fades: opacity = "shown" x (GHOST_ALPHA .. 1 as "solid" goes 0 .. 1)."""
+    mat = occluded(material(name, OBJECT_HEX, 0.55, 0.3), LIGHTINGS["key"]["ao"])
+    fade_by(mat, "solid", GHOST_ALPHA, 1.0)
     tree = mat.node_tree
-    bsdf, out = tree.nodes["Principled BSDF"], tree.nodes["Material Output"]
-    if hex_to:
-        mix = tree.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        a, b = color_socket(mix.inputs, "A"), color_socket(mix.inputs, "B")
-        a.default_value, b.default_value = hex_to_linear(hex_from), hex_to_linear(hex_to)
-        tree.links.new(object_attr(tree, "tint"), mix.inputs["Factor"])
-        tree.links.new(color_socket(mix.outputs, None), bsdf.inputs["Base Color"])
-    solid = tree.nodes.new("ShaderNodeMapRange")
-    solid.inputs["To Min"].default_value = OBJECT_GHOST_ALPHA
-    tree.links.new(object_attr(tree, "solid"), solid.inputs["Value"])
+    solid = next(n for n in tree.nodes if n.type == "MAP_RANGE")
+    mix = solid.outputs["Result"].links[0].to_node
     opacity = tree.nodes.new("ShaderNodeMath")
     opacity.operation = "MULTIPLY"
     tree.links.new(solid.outputs["Result"], opacity.inputs[0])
     tree.links.new(object_attr(tree, "shown"), opacity.inputs[1])
-    clear, mix_shader = tree.nodes.new("ShaderNodeBsdfTransparent"), tree.nodes.new("ShaderNodeMixShader")
-    tree.links.new(opacity.outputs[0], mix_shader.inputs[0])
-    tree.links.new(clear.outputs[0], mix_shader.inputs[1])
-    tree.links.new(bsdf.outputs[0], mix_shader.inputs[2])
-    tree.links.new(mix_shader.outputs[0], out.inputs["Surface"])
+    tree.links.new(opacity.outputs[0], mix.inputs[0])
     return mat
 
 
@@ -98,33 +88,17 @@ def mark_material(hex_color):
 
 # --------------------------------------------------------------------------- scene
 
-def placed(npz, rot, trans, mat, lift):
-    """An object at its cell pose, lifted with the cell, carrying its own material."""
-    obj = add_object(npz, rot, trans, mat)
-    obj.material_slots[0].link = "OBJECT"  # add_object gives it to the shared mesh
-    obj.material_slots[0].material = mat
-    obj.location.z += lift
+def placed(npz, rot, trans, name):
+    obj = add_object(npz, rot, trans, shown_material(name))
     obj.rotation_mode = "QUATERNION"
     obj.rotation_quaternion = obj.matrix_world.to_quaternion()
     return obj
 
 
-def standing(obj):
-    """Lowered or raised so its bottom is on the cell's floor (z = 0), as the cell's object is."""
-    bpy.context.view_layer.update()
-    obj.location.z -= world_verts(obj)[:, 2].min()
-
-
-def hand_with_keys(cell, spec, replacements, mats):
-    """The cell's in-reach hand, with each replacement's frozen posture as a shape key."""
-    postures = {f"rep{i}": rep["hand"] for i, rep in enumerate(replacements) if "hand" in rep}
-    return keyed_skeleton(cell["hand"], postures, spec, mats["joint"], mats["bone"], basis="Cell")
-
-
-def add_mark(text, hex_color, font, at, camera):
+def add_mark(text, hex_color, font, at, camera, size):
     curve = bpy.data.curves.new("Mark", "FONT")
-    curve.body, curve.font, curve.size = text, font, MARK["size"]
-    curve.align_x, curve.align_y = "CENTER", "CENTER"
+    curve.body, curve.font, curve.size = text, font, size
+    curve.align_x, curve.align_y = "RIGHT", "TOP"
     curve.materials.append(mark_material(hex_color))
     mark = bpy.data.objects.new("Mark", curve)
     bpy.context.scene.collection.objects.link(mark)
@@ -153,13 +127,6 @@ class Keys:
         obj.keyframe_insert("location", frame=self.frame(t))
         obj.keyframe_insert("rotation_quaternion", frame=self.frame(t))
 
-    def shape(self, objs, key, *times_values):
-        for o in objs:
-            block = o.data.shape_keys.key_blocks[key]
-            for t, v in times_values:
-                block.value = v
-                block.keyframe_insert("value", frame=self.frame(t))
-
     def visible(self, obj, *spans):
         """
         Rendered only within these (start, end) spans. A faded-out object is still a
@@ -186,63 +153,60 @@ class Keys:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--scenes", type=Path, required=True)
-    p.add_argument("--swap", type=int, default=0, help="which of the scene's swap sessions")
     p.add_argument("--turn", type=float, default=5.0, help="seconds per replacement object")
-    p.add_argument("--samples", type=int, default=32)
-    args = script_args(video_args(p, width=1280))
+    p.add_argument("--samples", type=int, default=64)
+    args = script_args(video_args(p, width=1920))
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
-    spec = json.loads((args.scenes / "scene.json").read_text(encoding="utf-8"))
-    swap = spec["swaps"][args.swap]
-    reps = swap["replacements"]
-    column = next(c for c in spec["columns"] if c["object"] == swap["object"])
-    cell = next(c for c in column["cells"] if c["row"] == swap["row"])
+    spec = json.loads((args.scenes / "hero.json").read_text(encoding="utf-8"))
+    poses = spec["poses"]
+    ir = poses["ir"]
+    # (as presented, as held or None, judgement at a distance, outcome's colour)
+    reps = [(poses["red"], None, CROSS, VERDICT_HEX[poses["red"]["verdict"]]),
+            (poses["amber_far"], poses["amber_near"], CHECK, VERDICT_HEX[poses["amber_far"]["verdict"]])]
 
-    scene = reset_scene(args.samples)
+    scene = fresh_scene(args.samples)
     scene.cycles.transparent_max_bounces = 64  # ghosts seen through ghosts
+    scene.cycles.denoising_input_passes = "RGB"  # a ghost's albedo is as grainy as its colour
     page_world(scene)
-    cam = new_camera(scene, CAMERA["fov"])
-    mats = dict(joint=material("Joint", JOINT_HEX, 0.3), bone=material("Bone", BONE_HEX, 0.35))
-    own = add_object(args.scenes / f"{swap['object']}.npz", cell["obj_rot"], cell["obj_trans"],
-                        shown_material("Own", OBJECT_HEX))
-    lift = -world_verts(own)[:, 2].min()
-    own.location.z += lift
-    hand = hand_with_keys(cell, spec, reps, mats)
-    for o in hand:
-        o.location.z += lift
-    add_floor(-FLOOR_DROP, (0.0, 0.0))
+    own = placed(args.scenes / f"{ir['object']}.npz", ir["obj_rot"], ir["obj_trans"], "Own")
+    hand = add_hand(ir["hand"], spec)
+    bpy.context.view_layer.update()
+    bottom = world_verts(own)[:, 2].min()
 
     # Each replacement: one object, keyed from its far pose to its held one (if any).
-    objs, poses = [], []
-    for i, rep in enumerate(reps):
-        obj = placed(args.scenes / f"{rep['object']}.npz", rep["obj_rot_oor"], rep["obj_trans_oor"],
-                     shown_material(f"Rep{i}", OBJECT_HEX, VERDICT_HEX[rep["verdict"]]), lift)
-        standing(obj)
+    objs, keyed_poses = [], []
+    for i, (far_pose, near_pose, _, _) in enumerate(reps):
+        obj = placed(args.scenes / f"{far_pose['object']}.npz", far_pose["obj_rot"], ir["obj_trans"], f"Rep{i}")
+        bpy.context.view_layer.update()
+        obj.location.z += bottom - world_verts(obj)[:, 2].min()  # standing where the mug stood
         far = (obj.location.copy(), obj.rotation_quaternion.copy())
         near = None
-        if "obj_rot" in rep:
-            m = Y_UP_TO_Z_UP.to_4x4() @ Matrix([[*r, t] for r, t in zip(rep["obj_rot"], rep["obj_trans"])] + [[0, 0, 0, 1]])
+        if near_pose:
+            m = Y_UP_TO_Z_UP.to_4x4() @ Matrix([[*r, t] for r, t in zip(near_pose["obj_rot"], near_pose["obj_trans"])]
+                                               + [[0, 0, 0, 1]])
             loc, rot, _ = m.decompose()
-            loc.z += lift
             if rot.dot(far[1]) < 0:  # the short way round
                 rot.negate()
             near = (loc, rot)
-            obj.location, obj.rotation_quaternion = loc, rot
         objs.append(obj)
-        poses.append((far, near))
+        keyed_poses.append((far, near))
 
-    # Frame the cell, every replacement at both its poses, and the marks over them.
-    bpy.context.view_layer.update()
-    points = [world_verts(o) for o in (own, *hand)]
-    for obj, (far, near) in zip(objs, poses):
-        for pose in (far, near):
-            if pose:
-                obj.location, obj.rotation_quaternion = pose
-                bpy.context.view_layer.update()
-                points.append(world_verts(obj))
+    # Frame the hand, the mug, and every replacement at each of its poses.
+    points = [world_verts(own), skeleton_points(ir["hand"], spec["skeleton"])]
+    for obj, poses_of in zip(objs, keyed_poses):
+        for pose in filter(None, poses_of):
+            obj.location, obj.rotation_quaternion = pose
+            bpy.context.view_layer.update()
+            points.append(world_verts(obj))
     points = np.vstack(points)
-    centre = (points.min(axis=0) + points.max(axis=0)) / 2
-    mark_at = Vector((centre[0], centre[1], points[:, 2].max() + MARK["above"]))
-    points = np.vstack([points, np.array(mark_at)[None] + [[0, 0, MARK["size"]], [0, 0, -MARK["size"]]]])
+    floor_z = float(points[:, 2].min()) - spec["joint_radius"] - DROP
+    add_floor(floor_z, (0.0, 0.0))
+    eye = Vector((0.0, 0.0, 0.0))
+    target, fov = from_eye(np.vstack([points, cast_shadows(points, floor_z, LIGHTINGS["key"])]), np.zeros(3),
+                           ASPECT, FILL)
+    cam = new_camera(scene, fov)
+    look_at(cam, eye, target)
+    add_lights(LIGHTINGS["key"])
 
     keys = Keys(args.fps)
     T = args.turn
@@ -253,37 +217,35 @@ def main():
     keys.visible(own, (0.0, at(0, "fade_in", 1)), (at(len(reps) - 1, "fade_out"), end))
     keys.prop(own, "shown", (0.0, 1.0), (at(0, "fade_in"), 1.0), (at(0, "fade_in", 1), 0.0),
               (at(len(reps) - 1, "fade_out"), 0.0), (at(len(reps) - 1, "fade_out", 1), 1.0))
+
+    # The marks, in the frame's top right corner, just before the eye so nothing hides them.
+    bpy.context.view_layer.update()
+    rot = cam.matrix_world.to_3x3()
+    forward, right, up = rot @ Vector((0, 0, -1)), rot @ Vector((1, 0, 0)), rot @ Vector((0, 1, 0))
+    tan_v = np.tan(cam.data.angle_y / 2)
+    d = MARK["depth"]
+    corner = eye + forward * d + right * (tan_v * ASPECT * MARK["corner"] * d) + up * (tan_v * MARK["corner"] * d)
+    size = 2 * tan_v * d * MARK["height"]
     font = bpy.data.fonts.load(spec["mark_font"])
-    for i, (rep, obj, (far, near)) in enumerate(zip(reps, objs, poses)):
+
+    for i, ((far_pose, near_pose, far_text, color), obj, (far, near)) in enumerate(zip(reps, objs, keyed_poses)):
         r0, r1 = at(i, "reach"), at(i, "reach", 1)
         keys.visible(obj, (at(i, "fade_in"), at(i, "fade_out", 1)))
         keys.prop(obj, "shown", (0.0, 0.0), (at(i, "fade_in"), 0.0), (at(i, "fade_in", 1), 1.0),
                   (at(i, "fade_out"), 1.0), (at(i, "fade_out", 1), 0.0))
-        keys.prop(obj, "tint", (0.0, 0.0), (r0, 0.0), (r1, 1.0))
         keys.prop(obj, "solid", (0.0, 0.0), (r0, 0.0), (r1, 1.0 if near else 0.0))
         keys.pose(obj, 0.0, *far)
         keys.pose(obj, r0, *far)
         if near:
             keys.pose(obj, r1, *near)
-            keys.shape(hand, f"rep{i}", (0.0, 0.0), (r0, 0.0), (r1, 1.0),
-                       (at(i, "fade_out"), 1.0), (at(i, "fade_out", 1), 0.0))
-        far_mark = add_mark(rep["oor_mark"], INK, font, mark_at, cam)
-        keys.pop(far_mark, at(i, "far"), at(i, "near"))
-        near_mark = add_mark(rep["ir_mark"] or rep["oor_mark"], VERDICT_HEX[rep["verdict"]], font, mark_at, cam)
-        keys.pop(near_mark, at(i, "near"), at(i, "fade_out", 1))
-        print(f"TURN {i}: {rep['object']:<15} {rep['verdict']:<18} {turns[i]:.1f}-{turns[i] + T:.1f}s", flush=True)
+        keys.pop(add_mark(far_text, INK, font, corner, cam, size), at(i, "far"), at(i, "near"))
+        keys.pop(add_mark(CROSS, color, font, corner, cam, size), at(i, "near"), at(i, "fade_out", 1))
+        print(f"TURN {i}: {far_pose['object']:<15} {far_pose['verdict']:<18} {turns[i]:.1f}-{turns[i] + T:.1f}s",
+              flush=True)
 
-    azimuth = spec["camera"]["azimuth"]
-    aspect = 16 / 9
-    n = keys.frame(end)
-    distance = drift(cam, points, azimuth, CAMERA["orbit"], CAMERA["elevation"], CAMERA["fov"], aspect,
-                     CAMERA["margin"], n)
-    add_lights(azimuth + float(np.mean(CAMERA["orbit"])))
-
-    scene.render.resolution_x, scene.render.resolution_y = args.width, round(args.width / aspect)
-    scene.frame_start, scene.frame_end = 1, n
-    print(f"SWAP {swap['object']} row {swap['row']}: {len(reps)} turns of {T:g}s, {end:.1f}s in all; "
-          f"camera {distance:.2f} m away", flush=True)
+    scene.render.resolution_x, scene.render.resolution_y = args.width, round(args.width / ASPECT)
+    scene.frame_start, scene.frame_end = 1, keys.frame(end)
+    print(f"SWAP {ir['object']}: {len(reps)} turns of {T:g}s, {end:.1f}s in all; fov {fov:.1f}", flush=True)
     write_output(scene, args.out, args.fps, args.stills)
 
 
