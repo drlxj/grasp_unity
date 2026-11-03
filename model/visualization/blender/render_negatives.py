@@ -11,12 +11,14 @@ writes <dir>/<index>_<object>.png, on render_hero's floor; <index>_<object>_cont
 the hand and object alone, for the figure to fade the floor under; and boxes.json, for
 each image where everything in view falls in the frame.
 
-Everything as render_hero draws the overview figure: the hand frozen in its posture
-relative to the eye, the object brought straight towards the eye across the floor and
-set down on it, the key light and occlusion. One floor under the lowest hand and one
-camera at the eye, upright, framing every hand, object and shadow, so the floor runs on
-from image to image and sizes compare. The object keeps its grey: the mark carries the
-verdict.
+Lit and floored as render_hero draws the overview figure, but laid out so the images
+line up: each hand keeps its posture and turn, moved so the middle of its extent falls
+where the three hands' middles average, then all lowered by LOWER_M; each object keeps
+its turn, set down on the floor at --far from the eye, straight ahead beyond that point,
+with clear floor between it and the hand in view: it is out of reach. One floor under the
+lowest hand and one camera at the eye, upright, framing every hand, object and shadow,
+so the floor runs on from image to image and sizes compare. The object keeps its grey:
+the mark carries the verdict.
 """
 import argparse
 import json
@@ -28,10 +30,12 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bl_common import look_at, new_camera, script_args, world_verts  # noqa: E402
+from bl_common import Y_UP_TO_Z_UP, look_at, new_camera, script_args, world_verts  # noqa: E402
 from bl_hand import skeleton_points  # noqa: E402
 from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_lights, build, cast_shadows,  # noqa: E402
                          fresh_scene, from_eye, points_box)
+
+LOWER_M = 0.12  # the hands and floor under the eye: seen from higher up, the hand clears the object beyond it
 
 
 def main():
@@ -47,18 +51,31 @@ def main():
     args.light = "key"
     spec = json.loads((args.scenes / "negatives.json").read_text(encoding="utf-8"))
 
+    # Every hand's middle moved to the same point, in the world's axes, relative to the eye.
+    raw = {c["object"]: np.array(c["hand"]) - np.array(c["eye"]) for c in spec["clips"]}
+    middles = {name: (h.min(axis=0) + h.max(axis=0)) / 2 for name, h in raw.items()}
+    anchor = np.mean(list(middles.values()), axis=0) - [0.0, LOWER_M, 0.0]
+    hands = {name: (h - middles[name] + anchor).tolist() for name, h in raw.items()}
+    # One floor, under the lowest hand, and one spot on it, straight ahead beyond that point.
+    args.floor_z = min(float(skeleton_points(h, spec["skeleton"])[:, 2].min())
+                       for h in hands.values()) - spec["joint_radius"] - GROUND["drop"]
+    ahead = (np.array(Y_UP_TO_Z_UP) @ anchor)[:2]
+    spot = ahead / np.linalg.norm(ahead) * args.far
+
     def rebuilt(c, samples):
-        """A fresh scene with this clip's hand and object, relative to the eye."""
-        eye = np.array(c["eye"])
-        pose = dict(object=c["object"], obj_rot=c["obj"]["rot"], obj_trans=(np.array(c["obj"]["trans"]) - eye).tolist())
+        """A fresh scene with this clip's hand and object, laid out as above."""
+        pose = dict(object=c["object"], obj_rot=c["obj"]["rot"], obj_trans=c["obj"]["trans"])
         scene = fresh_scene(samples)
-        parts = build(args, spec, (np.array(c["hand"]) - eye).tolist(), pose)
+        parts = build(args, spec, hands[c["object"]], pose)
+        bpy.context.view_layer.update()
+        obj, verts = parts[-1], world_verts(parts[-1])
+        obj.location.x += spot[0] - (verts[:, 0].min() + verts[:, 0].max()) / 2
+        obj.location.y += spot[1] - (verts[:, 1].min() + verts[:, 1].max()) / 2
+        obj.location.z += args.floor_z - verts[:, 2].min()
         bpy.context.view_layer.update()
         return scene, parts
 
-    # One floor, under the lowest hand, and one camera, framing every hand, object and shadow.
-    args.floor_z = min(float(skeleton_points((np.array(c["hand"]) - np.array(c["eye"])).tolist(), spec["skeleton"])[:, 2].min())
-                       for c in spec["clips"]) - spec["joint_radius"] - GROUND["drop"]
+    # One camera, framing every hand, object and shadow.
     views = {}
     for c in spec["clips"]:
         _, parts = rebuilt(c, 8)
