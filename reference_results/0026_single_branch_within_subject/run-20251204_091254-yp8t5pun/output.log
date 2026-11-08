@@ -1,0 +1,157 @@
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 0
+Number of negative samples: 0
+Length of train dataset:  0
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 0
+Number of negative samples: 0
+Length of val dataset:  0
+Loading data from /work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg
+Number of positive samples: 5826
+Number of negative samples: 5653
+Length of train dataset:  11479
+Loading data from /work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg
+Number of positive samples: 1446
+Number of negative samples: 1415
+Length of val dataset:  2861
+[ inference_net ] total trainable parameters : 731521
+ 16%|██████▋                                   | 19/120 [01:52<09:29,  5.64s/it]/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))        
+[Trial Ranking Eval] Top-1: 21.35%, Top-3: 49.71%
+[Trial Ranking Eval] Top-1: 22.51%, Top-3: 53.51%
+[Trial Ranking Eval] Top-1: 23.39%, Top-3: 57.02%
+[Trial Ranking Eval] Top-1: 25.73%, Top-3: 55.26%
+[Trial Ranking Eval] Top-1: 25.73%, Top-3: 55.26%
+[Trial Ranking Eval] Top-1: 23.68%, Top-3: 54.09%
+[Trial Ranking Eval] Top-1: 18.71%, Top-3: 50.29%
+[Trial Ranking Eval] Top-1: 29.53%, Top-3: 56.73%
+[Trial Ranking Eval] Top-1: 26.61%, Top-3: 56.14%
+[Trial Ranking Eval] Top-1: 28.95%, Top-3: 57.60%
+[Trial Ranking Eval] Top-1: 34.50%, Top-3: 63.74%
+[Trial Ranking Eval] Top-1: 28.65%, Top-3: 57.89%
+[Trial Ranking Eval] Top-1: 34.80%, Top-3: 65.79%
+[Trial Ranking Eval] Top-1: 33.92%, Top-3: 63.74%
+[Trial Ranking Eval] Top-1: 34.21%, Top-3: 61.99%
+[Trial Ranking Eval] Top-1: 27.78%, Top-3: 59.65%
+[Trial Ranking Eval] Top-1: 26.02%, Top-3: 57.02%
+[Trial Ranking Eval] Top-1: 35.09%, Top-3: 64.62%
+[Trial Ranking Eval] Top-1: 34.80%, Top-3: 62.28%
+/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))
+/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))
+[Trial Ranking Eval] Top-1: 28.36%, Top-3: 57.31%
+ 21%|████████▊                                 | 25/120 [02:33<11:26,  7.22s/it]/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))        
+[Trial Ranking Eval] Top-1: 47.95%, Top-3: 74.56%
+[Trial Ranking Eval] Top-1: 44.44%, Top-3: 71.05%
+[Trial Ranking Eval] Top-1: 37.13%, Top-3: 69.30%
+[Trial Ranking Eval] Top-1: 37.43%, Top-3: 67.25%
+[Trial Ranking Eval] Top-1: 41.81%, Top-3: 71.64%
+/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))
+/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))
+/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))
+/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))
+[Trial Ranking Eval] Top-1: 40.35%, Top-3: 69.88%
+ 23%|█████████▊                                | 28/120 [02:53<10:30,  6.85s/it]/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_classification.py:1531: UndefinedMetricWarning: Precision is ill-defined and being set to 0.0 due to no predicted samples. Use `zero_division` parameter to control this behavior.
+  _warn_prf(average, modifier, f"{metric.capitalize()} is", len(result))        
+[Trial Ranking Eval] Top-1: 35.67%, Top-3: 67.25%
+[Trial Ranking Eval] Top-1: 43.27%, Top-3: 71.64%
+[Trial Ranking Eval] Top-1: 40.35%, Top-3: 69.59%
+ 49%|████████████████████▋                     | 59/120 [06:25<07:01,  6.91s/it]
+                                                                                
+[Trial Ranking Eval] Top-1: 46.20%, Top-3: 72.51%
+[Trial Ranking Eval] Top-1: 56.73%, Top-3: 79.82%
+[Trial Ranking Eval] Top-1: 53.51%, Top-3: 77.49%
+[Trial Ranking Eval] Top-1: 55.26%, Top-3: 78.07%
+[Trial Ranking Eval] Top-1: 51.75%, Top-3: 77.78%
+[Trial Ranking Eval] Top-1: 48.25%, Top-3: 73.10%
+[Trial Ranking Eval] Top-1: 55.85%, Top-3: 76.61%
+[Trial Ranking Eval] Top-1: 45.03%, Top-3: 70.76%
+[Trial Ranking Eval] Top-1: 51.75%, Top-3: 78.36%
+[Trial Ranking Eval] Top-1: 59.65%, Top-3: 80.70%
+[Trial Ranking Eval] Top-1: 56.73%, Top-3: 79.82%
+[Trial Ranking Eval] Top-1: 60.23%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 59.36%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 56.14%, Top-3: 78.36%
+[Trial Ranking Eval] Top-1: 58.77%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 59.36%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 59.94%, Top-3: 80.12%
+[Trial Ranking Eval] Top-1: 62.28%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 58.48%, Top-3: 78.36%
+[Trial Ranking Eval] Top-1: 55.85%, Top-3: 79.53%
+[Trial Ranking Eval] Top-1: 60.23%, Top-3: 80.41%
+[Trial Ranking Eval] Top-1: 63.74%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 80.99%
+[Trial Ranking Eval] Top-1: 63.16%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 61.70%, Top-3: 80.12%
+[Trial Ranking Eval] Top-1: 60.53%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 61.40%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 61.11%, Top-3: 80.99%
+[Trial Ranking Eval] Top-1: 63.74%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 59.06%, Top-3: 80.12%
+[Trial Ranking Eval] Top-1: 62.87%, Top-3: 80.99%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 63.45%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 62.28%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 63.45%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 61.99%, Top-3: 79.82%
+[Trial Ranking Eval] Top-1: 64.04%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 64.04%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 63.16%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 62.57%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 63.45%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 63.16%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 83.33%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 83.33%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 64.04%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 63.45%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 63.74%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 83.33%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 64.04%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 63.74%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 64.91%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 82.46%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 82.46%

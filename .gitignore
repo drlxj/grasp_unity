@@ -1,0 +1,7 @@
+# trained models (~73 MB), kept out of git
+checkpoints/
+# run outputs
+code/experiments/
+my_results/
+__pycache__/
+*.pyc

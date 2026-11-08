@@ -1,0 +1,139 @@
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 0
+Number of negative samples: 0
+Length of train dataset:  0
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 0
+Number of negative samples: 0
+Length of val dataset:  0
+Loading data from /work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg
+Number of positive samples: 5826
+Number of negative samples: 5653
+Length of train dataset:  11479
+Loading data from /work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg
+Number of positive samples: 1446
+Number of negative samples: 1415
+Length of val dataset:  2861
+[ inference_net ] total trainable parameters : 815233
+ 25%|██████████▌                               | 30/120 [03:17<10:24,  6.94s/it]
+                                                                                
+[Trial Ranking Eval] Top-1: 29.82%, Top-3: 61.99%
+[Trial Ranking Eval] Top-1: 28.65%, Top-3: 59.06%
+[Trial Ranking Eval] Top-1: 38.30%, Top-3: 70.76%
+[Trial Ranking Eval] Top-1: 23.10%, Top-3: 53.51%
+[Trial Ranking Eval] Top-1: 36.84%, Top-3: 69.59%
+[Trial Ranking Eval] Top-1: 28.65%, Top-3: 58.48%
+[Trial Ranking Eval] Top-1: 21.35%, Top-3: 47.66%
+[Trial Ranking Eval] Top-1: 23.68%, Top-3: 57.60%
+[Trial Ranking Eval] Top-1: 32.16%, Top-3: 59.06%
+[Trial Ranking Eval] Top-1: 30.41%, Top-3: 60.23%
+[Trial Ranking Eval] Top-1: 30.12%, Top-3: 60.23%
+[Trial Ranking Eval] Top-1: 48.54%, Top-3: 75.44%
+[Trial Ranking Eval] Top-1: 33.92%, Top-3: 64.62%
+[Trial Ranking Eval] Top-1: 50.00%, Top-3: 73.68%
+[Trial Ranking Eval] Top-1: 49.12%, Top-3: 73.98%
+[Trial Ranking Eval] Top-1: 35.38%, Top-3: 68.71%
+[Trial Ranking Eval] Top-1: 48.83%, Top-3: 74.56%
+[Trial Ranking Eval] Top-1: 38.01%, Top-3: 67.84%
+[Trial Ranking Eval] Top-1: 45.61%, Top-3: 71.35%
+[Trial Ranking Eval] Top-1: 35.09%, Top-3: 62.28%
+[Trial Ranking Eval] Top-1: 51.46%, Top-3: 78.36%
+[Trial Ranking Eval] Top-1: 52.92%, Top-3: 76.02%
+[Trial Ranking Eval] Top-1: 46.78%, Top-3: 73.68%
+[Trial Ranking Eval] Top-1: 50.88%, Top-3: 76.32%
+[Trial Ranking Eval] Top-1: 55.56%, Top-3: 80.41%
+[Trial Ranking Eval] Top-1: 54.97%, Top-3: 78.36%
+[Trial Ranking Eval] Top-1: 63.45%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 54.09%, Top-3: 78.95%
+[Trial Ranking Eval] Top-1: 54.39%, Top-3: 79.24%
+[Trial Ranking Eval] Top-1: 51.46%, Top-3: 80.41%
+[Trial Ranking Eval] Top-1: 60.53%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 58.77%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 60.23%, Top-3: 80.12%
+[Trial Ranking Eval] Top-1: 59.36%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 58.77%, Top-3: 80.99%
+[Trial Ranking Eval] Top-1: 62.57%, Top-3: 83.92%
+[Trial Ranking Eval] Top-1: 61.11%, Top-3: 81.87%
+[Trial Ranking Eval] Top-1: 63.74%, Top-3: 80.70%
+[Trial Ranking Eval] Top-1: 61.11%, Top-3: 81.29%
+[Trial Ranking Eval] Top-1: 59.65%, Top-3: 81.58%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 64.62%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 82.16%
+[Trial Ranking Eval] Top-1: 60.53%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 63.45%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 64.33%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 83.33%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 83.04%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 63.74%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 82.75%
+[Trial Ranking Eval] Top-1: 65.20%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 83.92%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 83.92%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 83.92%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 83.33%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 83.92%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 68.42%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 68.13%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.96%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 65.50%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 66.96%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.96%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.96%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 68.13%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 66.96%, Top-3: 85.38%
+[Trial Ranking Eval] Top-1: 66.08%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 84.50%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 66.96%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 69.01%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 66.67%, Top-3: 83.63%
+[Trial Ranking Eval] Top-1: 67.54%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 67.84%, Top-3: 84.80%
+[Trial Ranking Eval] Top-1: 67.25%, Top-3: 84.21%
+[Trial Ranking Eval] Top-1: 66.37%, Top-3: 85.09%
+[Trial Ranking Eval] Top-1: 65.79%, Top-3: 84.80%

@@ -1,0 +1,9 @@
+2025-12-03 14:22:38 INFO:Trying to initialize WANDB
+2025-12-03 14:22:38 INFO:Trying to initialize WANDB try 0
+2025-12-03 14:22:40 INFO:Initialized WANDB (inside)
+2025-12-03 14:22:40 INFO:Initialized WANDB
+2025-12-03 14:22:41 INFO:Loaded grab with 13767 / 0
+2025-12-03 14:22:41 INFO:Loaded hog with 0 / 2861
+2025-12-03 14:22:41 INFO:Train data length: 13767
+2025-12-03 14:22:41 INFO:Val data length: 2861
+2025-12-03 14:22:43 INFO:Loaded checkpoint from: /work/luox4/experiments/0026_grab_within_subject/checkpoints/epoch_0000.tar

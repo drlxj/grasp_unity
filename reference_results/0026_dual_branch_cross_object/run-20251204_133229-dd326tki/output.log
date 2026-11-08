@@ -1,0 +1,22 @@
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 0
+Number of negative samples: 0
+Length of train dataset:  0
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 0
+Number of negative samples: 0
+Length of val dataset:  0
+Loading data from /work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg
+Number of positive samples: 5826
+Number of negative samples: 5653
+Length of train dataset:  8099
+Loading data from /work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg
+Number of positive samples: 1446
+Number of negative samples: 1415
+Length of val dataset:  767
+[ inference_net ] total trainable parameters : 815233
+/home/luox4/popup/grab-inference/popup/core/trainer.py:320: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  checkpoint = torch.load(self.cfg.checkpoint_path)
+100%|█████████████████████████████████████████████| 1/1 [00:06<00:00,  6.67s/it]
+                                                                                
+[Trial Ranking Eval] Top-1: 21.65%, Top-3: 30.58%

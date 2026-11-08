@@ -1,0 +1,43 @@
+# DIRECTORIES WITH DATA AND EXPERIMENTS
+# Directory with experiments
+EXP_ROOT = "./experiments"
+# Directory with SMPL, SMPL-h, nad MANO models
+SMPLX_PATH = "/work/luox4/grab/smplx_models/"
+# Grab baseline
+GRAB_PATH = "/work/luox4/object_popup_data/preprocessed_grab/grab_hands_pos=neg"
+HOG_PATH="/work/luox4/object_popup_data/unity_data_collection/unity_data_collection_20250805_pos=neg"
+
+# GENERAL PREPROCESS CONFIG
+# Type of data to process
+input_type = "hands"  # smplh, hands, smpl
+# Number of points to sample from object mesh
+obj_keypoints_npoints = 1024
+# Augmentation
+is_augmentation = false
+n_rotation = 3
+
+# GRAB SPECIFIC PREPROCESSING PARAMS
+[preprocess_grab]
+# Preprocess only frames with human-object contacts
+only_contact_frames = true
+# Downsample from 120fps to 30fps or 10fps
+downsample = "10fps" # "None", "30fps", "10fps"
+# Use modified meshes with fewer vertices
+use_decimated_obj_meshes = false
+# Preprocess only selected subjects
+subjects = ["*"]
+# Preprocess only selected objects
+objects = [
+    'cylindersmall', 'piggybank', 'lightbulb', 'scissors', 'train', 'hammer', 
+    'duck', 'flute', 'waterbottle', 'torussmall', 'torusmedium', 'elephant', 
+    'airplane', 'teapot', 'hand', 'apple', 'pyramidsmall', 'toothpaste', 'doorknob', 
+    'gamecontroller', 'stapler', 'pyramidlarge', 'alarmclock', 'cylindermedium', 
+    'flashlight', 'wineglass', 'banana', 'bowl', 'toruslarge', 'cubemedium', 'mug', 
+    'cup', 'knife', 'binoculars', 'watch', 'spheremedium', 'pyramidmedium', 'cylinderlarge', 
+    'cubesmall', 'spheresmall', 'headphones', 'eyeglasses', 'stamp', 'camera', 'mouse', 
+    'fryingpan', 'phone', 'spherelarge', 'stanfordbunny', 'toothbrush', 'cubelarge']
+# Load generated SMPL-h meshes (works only with SMPL-h)
+load_existing_sbj_meshes = false
+# Align SMPL using skeleton information
+align_with_joints = false
+

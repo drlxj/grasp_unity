@@ -1,0 +1,69 @@
+{
+  "os": "Linux-6.8.0-87-generic-x86_64-with-glibc2.39",
+  "python": "CPython 3.9.19",
+  "startedAt": "2025-12-04T13:18:20.876829Z",
+  "args": [
+    "scenarios/g_grab_unity_server_0601.toml",
+    "-b",
+    "64",
+    "-ep",
+    "0026_dual_branch_within_subject",
+    "-c",
+    "configs/hands.toml"
+  ],
+  "program": "/home/luox4/popup/grab-inference/train.py",
+  "codePath": "train.py",
+  "git": {
+    "remote": "git@github.com:drlxj/grab-inference.git",
+    "commit": "8de673e2b5f8814794cefaf83084d4fa58fc0680"
+  },
+  "email": "xuejing.luo@aalto.fi",
+  "root": "/work/luox4/experiments/0026_dual_branch_within_subject",
+  "host": "saimaa",
+  "executable": "/home/luox4/miniforge3/envs/grab/bin/python",
+  "codePathLocal": "train.py",
+  "cpu_count": 112,
+  "cpu_count_logical": 224,
+  "gpu": "NVIDIA A40",
+  "gpu_count": 4,
+  "disk": {
+    "/": {
+      "total": "942793330688",
+      "used": "67998035968"
+    }
+  },
+  "memory": {
+    "total": "2163948453888"
+  },
+  "cpu": {
+    "count": 112,
+    "countLogical": 224
+  },
+  "gpu_nvidia": [
+    {
+      "name": "NVIDIA A40",
+      "memoryTotal": "48305799168",
+      "cudaCores": 10752,
+      "architecture": "Ampere"
+    },
+    {
+      "name": "NVIDIA A40",
+      "memoryTotal": "48305799168",
+      "cudaCores": 10752,
+      "architecture": "Ampere"
+    },
+    {
+      "name": "NVIDIA A40",
+      "memoryTotal": "48305799168",
+      "cudaCores": 10752,
+      "architecture": "Ampere"
+    },
+    {
+      "name": "NVIDIA A40",
+      "memoryTotal": "48305799168",
+      "cudaCores": 10752,
+      "architecture": "Ampere"
+    }
+  ],
+  "cudaVersion": "13.0"
+}
