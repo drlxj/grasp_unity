@@ -66,8 +66,6 @@ in the same commit.
 
 ## Known issues, not fixed yet
 
-- The validation loss applies the sigmoid twice (`KNOWN BUG` in `core/evaluation.py`).
-  It only affects the logged `VAL_obj_logit` / `VAL_total`, not the metrics.
 - Weight decay and the `regular` loss term both penalise the weights.
 - Resuming from epoch N trains epoch N again.
 - The positive/negative counts printed by `InferDataset` are counted before the object filter.

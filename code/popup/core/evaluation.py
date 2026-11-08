@@ -25,13 +25,12 @@ def run_inference(model, loader, device, loss_fn=None):
     bar = tqdm.tqdm(loader, total=len(loader), ncols=80, leave=False)
     for batch in bar:
         inputs = model.get_inputs(batch, device)
-        batch_probs = torch.sigmoid(model(inputs)["obj_logit"])
+        batch_logits = model(inputs)["obj_logit"]
+        batch_probs = torch.sigmoid(batch_logits)
         batch_labels = batch["label"].to(device)
 
         if loss_fn is not None:
-            # KNOWN BUG, kept so the numbers match the original code: loss_fn expects
-            # logits, but gets probabilities, so the sigmoid is applied twice.
-            _, batch_losses = loss_fn(model, batch_probs, batch_labels)
+            _, batch_losses = loss_fn(model, batch_logits, batch_labels)
             bar.set_description("Loss: {:.3f}".format(batch_losses["total"]))
             for k, v in batch_losses.items():
                 losses[k] += v
