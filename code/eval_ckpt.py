@@ -1,7 +1,6 @@
 """Evaluate a trained checkpoint on the validation split of a scenario (no training step)."""
 import argparse
 import json
-import logging
 from pathlib import Path
 
 import torch
@@ -10,7 +9,7 @@ from matplotlib import pyplot as plt
 
 from popup.core.evaluation import evaluate
 from popup.core.losses import GraspLoss
-from popup.data.dataset import InferDataset
+from popup.data.dataset import build_dataset
 from popup.utils.exp import init_experiment
 
 
@@ -23,22 +22,14 @@ def main(cfg, variant, output):
     else:
         from popup.models.object_popup import InferenceNet
 
-    # validation datasets only, built exactly as in train.py
-    val_datasets = []
-    for dataset in cfg.datasets:
-        dataset_path = cfg.grab_path if dataset == "grab" else cfg.hog_path
-        val_datasets.append(InferDataset(
-            cfg, dataset_path, objects=cfg.split[f"val_{dataset}_objects"], subjects=cfg.split[f"val_{dataset}_subjects"],
-            actions=cfg.split["val_actions"], data_mode="val", dataset=dataset
-        ))
-        logging.info(f"Loaded {dataset} val with {len(val_datasets[-1])}")
-    val_dataset = torch.utils.data.ConcatDataset(val_datasets)
+    # validation split only, built exactly as in train.py
+    val_dataset = build_dataset(cfg, "val")
     val_dataloader = torch.utils.data.DataLoader(
         val_dataset, batch_size=cfg.batch_size, num_workers=cfg.workers, shuffle=False
     )
     print(f"Val data length: {len(val_dataset)}")
 
-    network = InferenceNet(**cfg.model_params)
+    network = InferenceNet()
     checkpoint = torch.load(cfg.checkpoint_path, map_location="cpu")
     network.load_state_dict(checkpoint["model_state_dict"])  # strict: fails if variant does not match
 

@@ -1,8 +1,9 @@
+import logging
 from pathlib import Path
 from typing import List
 
 import numpy as np
-from torch.utils.data import Dataset
+from torch.utils.data import ConcatDataset, Dataset
 
 
 def transform_hand_to_object_frame(hand_joints, object_R, object_T):
@@ -21,17 +22,28 @@ def transform_hand_to_object_frame(hand_joints, object_R, object_T):
 
     return hand_in_object
 
+def build_dataset(cfg, data_mode):
+    """All of the scenario's datasets (cfg.datasets) for one split, "train" or "val", as one dataset."""
+    datasets = []
+    for dataset in cfg.datasets:
+        datasets.append(InferDataset(
+            cfg.grab_path if dataset == "grab" else cfg.hog_path,
+            subjects=cfg.split[f"{data_mode}_{dataset}_subjects"], objects=cfg.split[f"{data_mode}_{dataset}_objects"],
+            data_mode=data_mode, dataset=dataset,
+        ))
+        logging.info(f"Loaded {dataset} {data_mode} with {len(datasets[-1])}")
+    return ConcatDataset(datasets)
+
+
 # unity data collection
 class InferDataset(Dataset):
     def __init__(
-        self, cfg, data_path, subjects: List = None, objects: List = None, actions: List = None,
-        data_mode: str = None, dataset: str = None
+        self, data_path, subjects: List = None, objects: List = None, data_mode: str = None, dataset: str = None
     ):
         super(InferDataset, self).__init__()
         print(f"Loading data from {data_path}")
         self.data_path = Path(data_path)
         self.objects = objects
-        self.actions = actions
         self.subjects = [] if subjects is None else subjects
 
         self.data_mode = data_mode
@@ -40,7 +52,6 @@ class InferDataset(Dataset):
         self.trial_list = self.split_trials_by_ratio(train_ratio=0.8)  # split trials by ratio
         self.collect_npz_files(dataset, data_mode)
 
-        self.cfg = cfg
         self.dataset = dataset
 
         print(f"Length of {data_mode} dataset: ", len(self.data["path"]))

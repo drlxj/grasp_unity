@@ -2,32 +2,14 @@
 Single-branch grasp classifier: one MLP on the concatenated hand and object
 features.
 """
-from pathlib import Path
-
-import numpy as np
 import torch
 import torch.nn as nn
-from bps_torch.bps import bps_torch
-
-dtype_mapping = {
-    "torch.float32": torch.float32,
-    "torch.float64": torch.float64,
-    "torch.float16": torch.float16,
-    "torch.int32": torch.int32,
-    "torch.int64": torch.int64,
-}
 
 
 class InferenceNet(nn.Module):
-    def __init__(self, bps_params, encoder_subject_params, encoder_subjectobject_params, decoder_params):
+    def __init__(self):
         super().__init__()
         input_dim = 63 + 1024  # hand + object BPS = 1087
-
-        # BPS basis the object features were computed with
-        bps_fname = Path(bps_params["filepath"], "bps_new.npz")
-        bps_dtype = dtype_mapping[bps_params["dtype"]]
-        self.bps_basis = torch.from_numpy(np.load(bps_fname)["basis"]).to(bps_dtype)
-        self.bps = bps_torch(bps_type="custom", custom_basis=self.bps_basis)
 
         self.mlp = nn.Sequential(
             nn.Linear(input_dim, 512),
@@ -52,15 +34,6 @@ class InferenceNet(nn.Module):
 
             nn.Linear(64, 1)  # output logits
         )
-
-        self.compute_total_params()
-
-    def compute_total_params(self, str="inference_net"):
-        params = 0
-        for p in list(self.parameters()):
-            params += np.prod(list(p.size()))
-        self.total_params = params
-        print(f"[ {str} ] total trainable parameters : {self.total_params}")
 
     def get_inputs(self, batch, device):
         batch_size = len(batch["path"])

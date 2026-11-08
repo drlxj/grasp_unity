@@ -25,7 +25,7 @@ class Trainer:
         self.checkpoints_folder.mkdir(exist_ok=True)
         self.figures_folder = cfg.exp_folder / "visualization" / "calibration"
 
-        self.optimizer = optim.Adam(self.model.parameters(), lr=cfg.lr, betas=(0.5, 0.99), weight_decay=1e-4)
+        self.optimizer = optim.Adam(self.model.parameters(), lr=cfg.lr, betas=(0.5, 0.99), weight_decay=cfg.weight_decay)
         if cfg.lr_scheduler == "multistep":
             self.lr_scheduler = optim.lr_scheduler.MultiStepLR(self.optimizer, **cfg.lr_scheduler_params)
         elif cfg.lr_scheduler == "step":

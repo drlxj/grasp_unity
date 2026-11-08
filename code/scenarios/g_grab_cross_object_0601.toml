@@ -1,84 +1,27 @@
+# datasets to train and validate on: "hog" (our Unity data), "grab", or both
 datasets = ["grab", "hog"]
-
-# DATA SAMPLING
-# data augmentaiton
-is_augmented = true
 
 # TRAINING
 # number of training epochs
 epochs = 120
 # learning rate
 lr = 1e-3
+# Adam weight decay
 weight_decay = 1e-4
-# type of learning rate scheduler
+# type of learning rate scheduler: "step", "multistep", or "" for none
 lr_scheduler = "step"
-# learning rate schedule for the scheduler above
+# parameters of the scheduler above
 lr_scheduler_params = { gamma=0.5, step_size=10 }
-# schedule of loss function usage
-training_schedule = { start_pred_center=20 }
-# input subject data type
-sbj_type = "glb_joint"
-# undo preprocessing in evaluation
-undo_preprocessing_eval = false
-# additionaly predict object class
-
-# MODEL
-model_name = "infer"
-
-[model_params]
-# parameters of the offsets decoder
-decoder_params = { out_dim = 3 }
-# parameters of basis point set
-bps_params = { filepath = "./data", dtype = "torch.float32"}
-# parameters of the encoders
-[model_params.encoder_subject_params]
-    in_dim = 60 # hand: 60, obj: 1024
-    out_dim = 256
-    n_mlp_block = 2
-[model_params.encoder_subjectobject_params]
-    in_dim = 1084 # hand: 256, obj: 1024
-    out_dim = 256
-    n_mlp_block = 4
 
 # LOSS WEIGHTS
-# dictionary with all used losses
+# obj_logit: binary cross-entropy on the grasp label; regular: sum of squared weights
 [loss_weights]
 "obj_logit" = 1.0
-#"obj_translation" = 10
 "regular" = 0.001
-#"pair" = 1.0
-#"penetration" = 5
-#"contact" = 0.1
-#"obj_logit" = 10
-#"obj_translation" = 100
-#"regular" = 0.0001
 
 # DATA SPLIT
-# mapping of object class name to id
-[objname2classid]
-wineglass=19
-toothbrush=18
-teapot=17
-phone=16
-mug=3
-mouse=15
-lightbulb=14
-knife=13
-headphones=12
-hammer=11
-gamecontroller=10
-fryingpan=9
-flute=8
-flashlight=7
-eyeglasses=6
-doorknob=5
-cup=4
-stanfordbunny=3
-camera=2
-binoculars=1
-banana=0
-
-# train, validation and evaluation splits
+# subjects by number (folders s1, s2, ...); the listed subjects' sessions are pooled, shuffled
+# with seed 42 and split 80/20 into train and val
 [split]
 train_hog_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20] 
 train_hog_objects = ['alarmclock',  'banana', 'binoculars', 'bowl', 'crackerbox', 

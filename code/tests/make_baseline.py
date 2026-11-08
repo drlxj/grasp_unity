@@ -58,8 +58,7 @@ def read_experiments():
 
 
 def make_cfg(scenario, project_config, exp_name, checkpoint=None):
-    # init_experiment splits resume_checkpoint at ":", which would break on "E:\...",
-    # so it gets a placeholder and the real path is set afterwards
+    # the checkpoint is set afterwards, so init_experiment never resolves or checks it
     args = argparse.Namespace(
         scenario=scenario, project_config=project_config, batch_size=64, workers=0, lr=None,
         no_wandb=True, experiment_prefix=None, resume_checkpoint="none", exp_name=exp_name,
@@ -71,10 +70,10 @@ def make_cfg(scenario, project_config, exp_name, checkpoint=None):
 
 def hog_dataset(cfg, mode, subjects=None, objects=None):
     return InferDataset(
-        cfg, cfg.hog_path,
+        cfg.hog_path,
         subjects=cfg.split["val_hog_subjects"] if subjects is None else subjects,
         objects=cfg.split["val_hog_objects"] if objects is None else objects,
-        actions=cfg.split["val_actions"], data_mode=mode, dataset="hog",
+        data_mode=mode, dataset="hog",
     )
 
 
@@ -93,7 +92,7 @@ def checkpoints_part(project_config, out):
     for name, (scenario, variant) in experiments.items():
         checkpoint = CODE.parent / "checkpoints" / name / "epoch_0119.tar"
         state = torch.load(checkpoint, map_location="cpu", weights_only=False)
-        network = VARIANTS[variant](**within.model_params)
+        network = VARIANTS[variant]()
         network.load_state_dict(state["model_state_dict"])
         network.eval()
 
@@ -215,7 +214,7 @@ def training_part(project_config, out):
         val = torch.utils.data.Subset(hog_dataset(cfg, "val", *every), range(40))
 
         torch.manual_seed(0)
-        network = net_cls(**cfg.model_params)
+        network = net_cls()
         train_loader = torch.utils.data.DataLoader(train, batch_size=32, shuffle=False, num_workers=0)
         val_loader = torch.utils.data.DataLoader(val, batch_size=32, shuffle=False, num_workers=0)
         trainer = Trainer(network, DEVICE, train_loader, val_loader, cfg)
