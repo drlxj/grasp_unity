@@ -30,7 +30,8 @@ def main(cfg, variant, output):
     print(f"Val data length: {len(val_dataset)}")
 
     network = InferenceNet()
-    checkpoint = torch.load(cfg.checkpoint_path, map_location="cpu")
+    # the provided epoch_0119.tar keep the learning rate as a tomlkit object, which weights_only=True refuses
+    checkpoint = torch.load(cfg.checkpoint_path, map_location="cpu", weights_only=False)
     network.load_state_dict(checkpoint["model_state_dict"])  # strict: fails if variant does not match
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")

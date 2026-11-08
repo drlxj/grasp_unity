@@ -72,13 +72,14 @@ def split_epoch(value: str):
 
 def init_experiment(args, train=True):
     # Load directories from the project config
-    project_config = tomlkit.parse(args.project_config.read_text())
+    # unwrap: plain python values, so no tomlkit object ends up in a checkpoint
+    project_config = tomlkit.parse(args.project_config.read_text()).unwrap()
     EXP_ROOT = Path(project_config.get("EXP_ROOT", "./experiments"))
     GRAB_PATH = Path(project_config.get("GRAB_PATH", ""))
     HOG_PATH = Path(project_config.get("HOG_PATH", ""))
 
     # Load training scenario
-    scenario = tomlkit.parse(args.scenario.read_text())
+    scenario = tomlkit.parse(args.scenario.read_text()).unwrap()
 
     # Determine experiment type
     checkpoint_path, epoch = None, 0

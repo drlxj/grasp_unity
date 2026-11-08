@@ -227,9 +227,9 @@ def training_part(project_config, out):
 
         checkpoints = {}
         for epoch in range(2):
-            # the optimizer state keeps the learning rate as a tomlkit object, so weights_only=True refuses it
+            # weights_only=True: a checkpoint holds only tensors and plain python values
             state = torch.load(cfg.checkpoints_folder / f"epoch_{epoch:04d}.tar", map_location="cpu",
-                               weights_only=False)
+                               weights_only=True)
             checkpoints[epoch] = {k: tensor_hash(state[k]) for k in ("model_state_dict", "optimizer_state_dict")}
             checkpoints[epoch]["scheduler_state_dict"] = tensor_hash(state["scheduler_state_dict"])
         results[variant] = {

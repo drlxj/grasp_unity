@@ -96,7 +96,8 @@ class Trainer:
         if self.cfg.checkpoint_path is None:
             return 0
         logging.info(f'Loaded checkpoint from: {self.cfg.checkpoint_path}')
-        checkpoint = torch.load(self.cfg.checkpoint_path)
+        # weights_only=False: checkpoints from before the tomlkit fix hold a tomlkit learning rate
+        checkpoint = torch.load(self.cfg.checkpoint_path, weights_only=False)
         self.model.load_state_dict(checkpoint['model_state_dict'])
         self.optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
 
