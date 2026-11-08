@@ -87,13 +87,15 @@ class InferDataset(Dataset):
                 npz_files_pos = list(trial.rglob("features_ir_1_oor_1*.npz"))
                 npz_files_neg = list(trial.rglob("features_ir_0_oor_0*.npz"))
                 npz_files = list(set(npz_files_pos + npz_files_neg))
-                count_pos += len(npz_files_pos)
-                count_neg += len(npz_files_neg)
                 for npz in npz_files:
                     object_path = npz.stem
                     matching_obj = next((obj for obj in self.objects if obj in object_path), None)
                     if matching_obj:
                         self.data['path'].append(npz)
+                        if npz.name.startswith("features_ir_1_oor_1"):
+                            count_pos += 1
+                        else:
+                            count_neg += 1
             print(f"Number of positive samples: {count_pos}")
             print(f"Number of negative samples: {count_neg}")
         elif dataset == "grab":

@@ -68,6 +68,5 @@ in the same commit.
 
 - Weight decay and the `regular` loss term both penalise the weights.
 - Resuming from epoch N trains epoch N again.
-- The positive/negative counts printed by `InferDataset` are counted before the object filter.
 - The order of samples within a session depends on Python's string hashing (`set`), so it
   differs between processes; with shuffling on this does not matter for training.
