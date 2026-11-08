@@ -7,7 +7,6 @@ from pathlib import Path
 import torch
 
 from popup.core.trainer import Trainer
-from popup.core.generator import Generator
 from popup.data.dataset import InferDataset
 from popup.utils.exp import init_experiment
 
@@ -63,11 +62,7 @@ def main(cfg, variant="dual"):
     else:
         raise RuntimeError(f"Unknown model {cfg.model_name}")
 
-    generator = Generator(torch.device("cuda:0"), cfg)
-    trainer = Trainer(
-        network, torch.device("cuda:0"), train_dataloader, val_dataloader, cfg,
-        generator=generator
-    )
+    trainer = Trainer(network, torch.device("cuda:0"), train_dataloader, val_dataloader, cfg)
     trainer.train_model(cfg.epochs)
 
 

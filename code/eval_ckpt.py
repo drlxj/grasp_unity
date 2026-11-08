@@ -6,8 +6,10 @@ from pathlib import Path
 
 import torch
 
-from popup.core.trainer import Trainer
-from popup.core.generator import Generator
+from matplotlib import pyplot as plt
+
+from popup.core.evaluation import evaluate
+from popup.core.losses import GraspLoss
 from popup.data.dataset import InferDataset
 from popup.utils.exp import init_experiment
 
@@ -41,9 +43,15 @@ def main(cfg, variant, output):
     network.load_state_dict(checkpoint["model_state_dict"])  # strict: fails if variant does not match
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    generator = Generator(device, cfg)
-    trainer = Trainer(network, device, val_dataloader, val_dataloader, cfg, generator=generator)
-    val_log, _ = trainer.eval_model(checkpoint["epoch"], n_counter=1, has_figure=True)
+    val_log, figures = evaluate(network.to(device), val_dataloader, device, GraspLoss(cfg.loss_weights))
+    val_log["epoch"] = checkpoint["epoch"]
+
+    figures_folder = cfg.exp_folder / "visualization" / "calibration"
+    figures_folder.mkdir(parents=True, exist_ok=True)
+    for name, fig in figures.items():
+        fig.savefig(figures_folder / f"{name}.png", dpi=300)
+        plt.close(fig)
+    print(f"Figures saved in {figures_folder}")
 
     val_log = {k: float(v) for k, v in val_log.items()}
     for k in ["VAL_Accuracy", "VAL_Precision", "VAL_Recall", "VAL_F1-Score", "VAL_ece", "VAL_AUC-ROC"]:

@@ -8,7 +8,7 @@ Everything runs on the CPU with a fixed seed, so two runs give identical files
 
 1. checkpoints: each checkpoint's probability for every sample of the local
    dataset, and the metrics eval_ckpt.py reports on its scenario's val split.
-2. synthetic_eval: Trainer.eval_model on made-up probabilities and labels with
+2. synthetic_eval: evaluation.evaluate on made-up probabilities and labels with
    both classes, since the local dataset has no negatives.
 3. training: two epochs of Trainer.train_model on a small subset, recording
    every step's losses and a hash of the saved checkpoints.
@@ -34,7 +34,8 @@ import torch
 CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 
-from popup.core.generator import Generator
+from popup.core.evaluation import evaluate
+from popup.core.losses import GraspLoss
 from popup.core.trainer import Trainer
 from popup.data.dataset import InferDataset
 from popup.models import object_popup, object_popup_single_branch
@@ -113,8 +114,8 @@ def checkpoints_part(project_config, out):
             print(f"{name}: no local val samples, metrics skipped")
             continue
         val_loader = torch.utils.data.DataLoader(val, batch_size=64, shuffle=False, num_workers=0)
-        trainer = Trainer(network, DEVICE, val_loader, val_loader, cfg, generator=Generator(DEVICE, cfg))
-        log, _ = trainer.eval_model(state["epoch"], n_counter=1, has_figure=True)
+        log, _ = evaluate(network, val_loader, DEVICE, GraspLoss(cfg.loss_weights))
+        log["epoch"] = state["epoch"]
         metrics[name] = to_builtin(log)
         print(f"{name}: {len(val)} val samples, accuracy {metrics[name]['VAL_Accuracy']:.4f}")
 
@@ -125,7 +126,7 @@ def checkpoints_part(project_config, out):
 
 
 class SyntheticDataset(torch.utils.data.Dataset):
-    """Samples that carry their own logit, so eval_model's metrics get known inputs."""
+    """Samples that carry their own logit, so evaluate() scores known inputs."""
 
     def __init__(self, n, seed):
         rng = np.random.default_rng(seed)
@@ -147,7 +148,6 @@ class SyntheticDataset(torch.utils.data.Dataset):
         return {
             "path": f"synthetic/{i}", "object": str(self.object[i]), "trial_id": str(self.trial_id[i]),
             "label": self.label[i], "logit": self.logit[i],
-            "sbj_joint_pos": np.zeros((21, 3), np.float32), "obj_translation": np.zeros(3, np.float32),
         }
 
 
@@ -158,11 +158,11 @@ class LogitModel(torch.nn.Module):
         super().__init__()
         self.weight = torch.nn.Parameter(torch.full((4,), 0.5))  # gives the L2 term something to sum
 
-    def get_inputs(self, batch, device, n_counter=1):
+    def get_inputs(self, batch, device):
         return {"logit": batch["logit"].to(device)}
 
-    def forward(self, inputs, **kwargs):
-        return {"obj_logit": inputs["logit"].unsqueeze(1), "obj_translation": None}
+    def forward(self, inputs):
+        return {"obj_logit": inputs["logit"].unsqueeze(1)}
 
 
 def read_objects():
@@ -175,8 +175,8 @@ def synthetic_part(project_config, out):
     for n, seed in ((1003, 0), (64, 1)):
         data = SyntheticDataset(n, seed)
         loader = torch.utils.data.DataLoader(data, batch_size=64, shuffle=False, num_workers=0)
-        trainer = Trainer(LogitModel(), DEVICE, loader, loader, cfg, generator=Generator(DEVICE, cfg))
-        log, _ = trainer.eval_model(0, n_counter=1, has_figure=True)
+        log, _ = evaluate(LogitModel(), loader, DEVICE, GraspLoss(cfg.loss_weights))
+        log["epoch"] = 0
         key = f"n{n}_seed{seed}"
         results[key] = to_builtin(log)
         arrays.update({f"{key}_{f}": getattr(data, f) for f in ("logit", "label", "object", "trial_id")})
@@ -218,12 +218,12 @@ def training_part(project_config, out):
         network = net_cls(**cfg.model_params)
         train_loader = torch.utils.data.DataLoader(train, batch_size=32, shuffle=False, num_workers=0)
         val_loader = torch.utils.data.DataLoader(val, batch_size=32, shuffle=False, num_workers=0)
-        trainer = Trainer(network, DEVICE, train_loader, val_loader, cfg, generator=Generator(DEVICE, cfg))
+        trainer = Trainer(network, DEVICE, train_loader, val_loader, cfg)
 
         steps, evals = [], []
-        train_step, eval_model = trainer.train_step, trainer.eval_model
+        train_step, validate = trainer.train_step, trainer.validate
         trainer.train_step = lambda batch, epoch: steps.append(train_step(batch, epoch)) or steps[-1]
-        trainer.eval_model = lambda *a, **k: evals.append(eval_model(*a, **k)) or evals[-1]
+        trainer.validate = lambda epoch: evals.append(validate(epoch)) or evals[-1]
         trainer.train_model(2)
 
         checkpoints = {}

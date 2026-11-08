@@ -106,10 +106,8 @@ class InferDataset(Dataset):
 
         hand_joints = features["subject_joints_pos_rel2wrist"]
         if hand_joints.shape == (20, 3):
-                hand_joints = np.concatenate([np.zeros((1, 3)), features["subject_joints_pos_rel2wrist"]], axis=0)
+            hand_joints = np.concatenate([np.zeros((1, 3)), hand_joints], axis=0)  # add the wrist
 
-        obj_point_cloud = features["object_pointcloud"]
-        obj_translation = features["object_translation"]
         obj_bps = features["object_bps"]
 
         if self.dataset == 'hog':
@@ -120,11 +118,7 @@ class InferDataset(Dataset):
             else:
                 label = 1
             hand_joints = transform_hand_to_object_frame(
-                hand_joints, features["object_orientation"], obj_translation
-            )
-
-            obj_point_cloud = transform_hand_to_object_frame(
-                obj_point_cloud + obj_translation, features["object_orientation"], obj_translation
+                hand_joints, features["object_orientation"], features["object_translation"]
             )
 
         subject = data_path.parts[-4]         # 's2'
@@ -134,11 +128,8 @@ class InferDataset(Dataset):
             "path": str(data_path),
             "object": str(features['object_name']),
             "sbj_joint_pos": hand_joints.astype(np.float32),                  # (21, 3)
-            "obj_point_cloud": obj_point_cloud.astype(np.float32),            # (1024, 3)
             "obj_bps_wo_trans": obj_bps.astype(np.float32),          #(4096)
-            "obj_translation": np.zeros((3,), dtype=np.float32),  # (3,) - not used in inference
             "label": label,
-            "domain_label": np.zeros(1) if self.dataset == "grab" else np.ones(1),
             "trial_id": trial_id
         }
         return data_sample
