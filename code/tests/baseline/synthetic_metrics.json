@@ -1,0 +1,34 @@
+{
+  "n1003_seed0": {
+    "VAL_AUC-ROC": 0.8315863616828232,
+    "VAL_Accuracy": 0.7457627118644068,
+    "VAL_F1-Score": 0.7482724580454096,
+    "VAL_High Confidence on Negatives (>0.5)": 0.24229979466119098,
+    "VAL_Low Confidence on Positives (<0.7)": 0.39341085271317827,
+    "VAL_Precision": 0.7625754527162978,
+    "VAL_Recall": 0.7344961240310077,
+    "VAL_ece": 0.06736160518614698,
+    "VAL_obj_logit": 0.7395754605531693,
+    "VAL_regular": 1.0,
+    "VAL_total": 0.740575447678566,
+    "epoch": 0.0,
+    "trial_top1": 0.17261904761904762,
+    "trial_top3": 0.47023809523809523
+  },
+  "n64_seed1": {
+    "VAL_AUC-ROC": 0.9111328125,
+    "VAL_Accuracy": 0.828125,
+    "VAL_F1-Score": 0.8135593220338984,
+    "VAL_High Confidence on Negatives (>0.5)": 0.09375,
+    "VAL_Low Confidence on Positives (<0.7)": 0.4375,
+    "VAL_Precision": 0.8888888888888888,
+    "VAL_Recall": 0.75,
+    "VAL_ece": 0.11346218938706443,
+    "VAL_obj_logit": 0.7156514525413513,
+    "VAL_regular": 1.0,
+    "VAL_total": 0.716651439666748,
+    "epoch": 0.0,
+    "trial_top1": 0.2727272727272727,
+    "trial_top3": 0.45454545454545453
+  }
+}
