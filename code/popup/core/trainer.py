@@ -1,7 +1,5 @@
 import logging
 from collections import defaultdict
-from pathlib import Path
-import time
 
 from matplotlib import pyplot as plt
 import numpy as np
@@ -10,9 +8,7 @@ import torch.optim as optim
 import tqdm
 import wandb
 import torch.nn as nn
-from torch.nn import functional as F
-from ..utils.train_tools import point2point_signed
-from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score, confusion_matrix
+from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
 
 
 class Trainer(object):
@@ -29,7 +25,6 @@ class Trainer(object):
         self.cfg = cfg
         self.train_loader = train_loader
         self.val_loader = val_loader
-        # self.test_loader = test_loader
 
         self.exp_folder = cfg.exp_folder
         self.checkpoints_folder = cfg.checkpoints_folder
@@ -43,195 +38,33 @@ class Trainer(object):
             self.lr_scheduler = optim.lr_scheduler.StepLR(self.optimizer, **self.cfg.lr_scheduler_params)
         else:
             self.lr_scheduler = None
-        # self.clipping = 1.0
-
-        # self.lr_scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(self.optimizer, 'min')
 
         # generator instance for intermediate evaluation
         self.generator = generator
-        self.center = None
 
         self.bce_loss = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(1.5))
-        # self.bce_loss = FocalLoss(gamma=2.0, alpha=0.60)
 
     def train_step(self, batch, epoch):
         n_counter=1
         self.model.train()
         inputs = self.model.get_inputs(batch, self.device, n_counter)
-        output = self.get_outputs(inputs, n_counter, is_training=True)
+        output = self.model(inputs)
         loss, wandb_losses = self.compute_loss(batch, output)
-        # output = self.get_outputs(inputs)
-        # loss, wandb_losses = self.loss_cvae(batch, output)
         self.optimizer.zero_grad()
         loss.backward()
-        # for param in self.model.parameters():
-        #     param.grad.data.clamp_(-self.clipping, self.clipping)
         self.optimizer.step()
 
         return wandb_losses
-    
-
-    def get_outputs(self, inputs, n_counter=1, is_training=False):
-        # n_counter = 1 for training, 19 for evaluation
-        if self.cfg.model_name == "infer":
-            output = self.model(inputs, mode="infer", n_counter=n_counter, is_pair=True, is_training=is_training)
-
-        elif self.cfg.model_name == "pos":
-            output = self.model(inputs, mode="pos")
-
-        return output
-    
-    def loss_cvae(self, batch, output):
-        batch_size = len(batch["path"])
-        dtype = batch["sbj_joint_pos"].dtype
-        q_z = torch.distributions.normal.Normal(output['mean'], output['std'])
-        ########## KL loss
-        p_z = torch.distributions.normal.Normal(
-            loc=torch.tensor(np.zeros([batch_size, 16]), requires_grad=False).to(self.device).type(dtype),
-            scale=torch.tensor(np.ones([batch_size, 16]), requires_grad=False).to(self.device).type(dtype))
-        loss_kl =  torch.mean(torch.sum(torch.distributions.kl.kl_divergence(q_z, p_z), dim=[1]))
-
-        obj_tranl = output['obj_translation']
-        obj_tranl_gt = batch["obj_translation"].to(self.device)
-        hand_joints_gt = batch["sbj_joint_pos"].to(self.device)
-        object_normals_gt = batch["obj_normals"].to(self.device)
-        object_points_gt = batch["obj_point_cloud"].to(self.device)
-        object_points_pred = batch["obj_point_cloud"].to(self.device) + (obj_tranl - obj_tranl_gt).unsqueeze(1)
-
-        # x2y: (signed) distance from x to y (indicates whether x is inside y)
-        o2h_gt, h2o_signed_gt, _ = point2point_signed(hand_joints_gt, object_points_gt, y_normals=object_normals_gt)
-        o2h, h2o_signed, _ = point2point_signed(hand_joints_gt, object_points_pred, y_normals=object_normals_gt)
-
-        # addaptive weight for penetration and contact verts
-        w_dist = (h2o_signed_gt < 0.01) * (h2o_signed_gt > -0.005)
-        w_dist_neg = h2o_signed < 0.
-        w = w_dist.clone()
-        w[~w_dist] = .1 # less weight for far away vertices
-        w[w_dist_neg] = 1.5 # more weight for penetration
-        ######### contact loss
-        loss_dist_o = torch.mean(torch.abs(o2h.abs() - o2h_gt.abs()))
-        loss_dist_h = torch.mean(torch.einsum('ij,ij->ij', torch.abs(h2o_signed - h2o_signed_gt), w))
-
-        ########## trans loss
-        loss_trans = F.mse_loss(obj_tranl, obj_tranl_gt)
-
-        loss_dict = {'loss_kl': loss_kl,
-                     'obj_translation': loss_trans,
-                     'penetration': 10*loss_dist_h,
-                     'loss_dist_h': 35*loss_dist_o,
-                     }
-
-        loss_total = torch.stack(list(loss_dict.values())).sum()
-        loss_dict['total'] = loss_total
-
-
-        wandb_losses = {}
-        for key, value in loss_dict.items():
-            wandb_losses[key] = value.detach().cpu().item()
-
-        return loss_total, wandb_losses
-
-    # def compute_loss(self, batch, output):
-    #     device = self.device
-
-    #     # calculate losses
-    #     loss = 0
-    #     wandb_losses = {}
-    #     batch_size = len(batch["path"])
-
-    #     hand_joints_gt = batch["sbj_joint_pos"].to(device)
-    #     object_normals_gt = batch["obj_normals"].to(device)
-    #     obj_tranl_gt = batch["obj_translation"].to(device)
-
-    #     if output['obj_translation'] is not None:
-    #         obj_tranl = output['obj_translation']
-
-    #         object_points_gt = batch["obj_point_cloud"].to(device)
-    #         o2h_gt, h2o_signed_gt, _ = point2point_signed(hand_joints_gt, object_points_gt, y_normals=object_normals_gt)
-
-    #         object_points_pred = batch["obj_point_cloud"].to(device) + (obj_tranl - obj_tranl_gt).unsqueeze(1)
-    #         o2h, h2o_signed, _ = point2point_signed(hand_joints_gt, object_points_pred, y_normals=object_normals_gt)
-
-    #     for key, weight in self.loss_weights.items():
-    #         if key == "obj_translation":
-    #             loss_i = F.mse_loss(obj_tranl, obj_tranl_gt)
-    #         elif key == "obj_logit":
-    #             # cross entropy loss
-    #             loss_i = -1.0 * (torch.mean(torch.log(output[key])) + torch.mean(torch.log(1 - output['counter_obj_logit'])))
-    #             pct_low_conf_pos = torch.mean((output[key] < 0.7).float())
-    #             pct_high_conf_neg = torch.mean((output['counter_obj_logit'] > 0.5).float())
-    #         elif key == "regular":
-    #             loss_i = sum(torch.sum(torch.square(param)) for param in self.model.parameters())
-    #         elif key == "penetration":
-    #             # addaptive weight for penetration and contact verts
-    #             w_dist = (h2o_signed_gt < 0.01) * (h2o_signed_gt > -0.005)
-    #             w_dist_neg = h2o_signed < 0.
-    #             w = w_dist.clone()
-    #             w[~w_dist] = .1 # less weight for far away vertices
-    #             w[w_dist_neg] = 1.5 # more weight for penetration
-    #             loss_i = torch.mean(torch.einsum('ij,ij->ij', torch.abs(h2o_signed - h2o_signed_gt), w))
-    #         elif key == "contact":
-    #             loss_i = torch.mean(torch.abs((o2h.abs()-o2h_gt.abs())))
-    #         else:
-    #             raise NotImplementedError(f"No implementation for {key} loss.")
-
-    #         loss_i = loss_i.mean()
-    #         loss += weight * loss_i
-    #         wandb_losses[key] = loss_i.detach().cpu().item()
-
-    #     wandb_losses["total"] = loss.detach().cpu().item()
-    #     # wandb_losses["Low Confidence on Positives (<0.7)"] = pct_low_conf_pos.detach().cpu().item()
-    #     # wandb_losses["High Confidence on Negatives (>0.5)"] = pct_high_conf_neg.detach().cpu().item()
-
-    #     # yidx_near_expanded = oidx_near.view(batch_size, 21, 1).expand(batch_size, 21, 3)
-    #     # closest_object_points = object_points.gather(1, yidx_near_expanded)
-    #     # closest_distances = torch.norm(hand_joints - closest_object_points, dim=2) 
-
-    #     return loss, wandb_losses
 
     def compute_loss(self, batch, output):
-        device = self.device
-
-        # calculate losses
         loss = 0
         wandb_losses = {}
-        batch_size = len(batch["path"])
-
-        hand_joints_gt = batch["sbj_joint_pos"].to(device)
-        # object_normals_gt = batch["obj_normals"].to(device)
-        obj_tranl_gt = batch["obj_translation"].to(device)
-
-        if output['obj_translation'] is not None:
-            obj_tranl = output['obj_translation']
-
-            # object_points_gt = batch["obj_point_cloud"].to(device)
-            # o2h_gt, h2o_signed_gt, _ = point2point_signed(hand_joints_gt, object_points_gt, y_normals=object_normals_gt)
-
-            # object_points_pred = batch["obj_point_cloud"].to(device) + (obj_tranl - obj_tranl_gt).unsqueeze(1)
-            # o2h, h2o_signed, _ = point2point_signed(hand_joints_gt, object_points_pred, y_normals=object_normals_gt)
 
         for key, weight in self.loss_weights.items():
-            if key == "obj_translation":
-                loss_i = F.mse_loss(obj_tranl, obj_tranl_gt)
-            elif key == "obj_logit":                
-                # loss_i = -1.0 * (torch.mean(torch.log(output[key])) + torch.mean(torch.log(1 - output['counter_obj_logit'])))
-                
-                # pos_mask = batch["label"] == 1
-                # neg_mask = batch["label"] == 0
-                # loss_i = -1.0 * (torch.mean(torch.log(output[key][pos_mask])) + torch.mean(torch.log(1 - output[key][neg_mask])))
-
+            if key == "obj_logit":
                 loss_i = self.bce_loss(output[key].squeeze(), batch["label"].float().to(self.device))
-
-                # pct_low_conf_pos = torch.mean((output[key][pos_mask] < 0.7).float())
-                # pct_high_conf_neg = torch.mean((output[key][neg_mask] > 0.5).float())
-                # wandb_losses["Low Confidence on Positives (<0.7)"] = pct_low_conf_pos.detach().cpu().item()
-                # wandb_losses["High Confidence on Negatives (>0.5)"] = pct_high_conf_neg.detach().cpu().item()
             elif key == "regular":
                 loss_i = sum(torch.sum(torch.square(param)) for param in self.model.parameters())
-            elif key == 'penetration':
-                pass
-            elif key == "pair":
-                loss_i = (1 - batch['is_ignore'].to(self.device).float() )* F.softplus(-(output["pos_obj_logit"] - output["obj_logit"])).squeeze()
             else:
                 raise NotImplementedError(f"No implementation for {key} loss.")
 
@@ -240,10 +73,6 @@ class Trainer(object):
             wandb_losses[key] = loss_i.detach().cpu().item()
 
         wandb_losses["total"] = loss.detach().cpu().item()
-
-        # yidx_near_expanded = oidx_near.view(batch_size, 21, 1).expand(batch_size, 21, 3)
-        # closest_object_points = object_points.gather(1, yidx_near_expanded)
-        # closest_distances = torch.norm(hand_joints - closest_object_points, dim=2) 
 
         return loss, wandb_losses
 
@@ -264,46 +93,34 @@ class Trainer(object):
             train_log = {f"TRAIN_{k}": v / len(self.train_loader) for k, v in train_log.items()}
             train_log["epoch"] = epoch
 
-            if epoch % 1 == 0:
-                self.save_checkpoint(epoch)
+            self.save_checkpoint(epoch)
 
-            if epoch % 1 == 0:
-                # TODO: for pos : comment
-                val_log, fig = self.eval_model(epoch, n_counter=1, has_figure=True)
-                train_log.update(val_log)
+            val_log, fig = self.eval_model(epoch, n_counter=1, has_figure=True)
+            train_log.update(val_log)
+            self.model.train()
 
-                
-                self.model.train()
+            # Handle multiple figures for wandb
+            if wandb.run is not None:
+                # Log ECE histogram
+                if len(fig) > 0:
+                    wandb.log({"ece_histogram": wandb.Image(fig[0], caption="ECE Histogram")})
+                    plt.close(fig[0])
 
-                # TODO: for pos : comment
-                # Handle multiple figures for wandb
-                if wandb.run is not None:
-                    # Log ECE histogram
-                    if len(fig) > 0:
-                        wandb.log({"ece_histogram": wandb.Image(fig[0], caption=f"ECE Histogram")})
-                        plt.close(fig[0])
-                    
-                    # Log threshold plot
-                    if len(fig) > 1:
-                        wandb.log({"threshold_plot": wandb.Image(fig[1], caption=f"Threshold Sweep Plot")})
-                        plt.close(fig[1])
-                    
-                    # Log per-object metrics plot
-                    if len(fig) > 2:
-                        wandb.log({"per_object_metrics": wandb.Image(fig[2], caption=f"Per-Object Performance Metrics")})
-                        plt.close(fig[2])
-                
-            
+                # Log threshold plot
+                if len(fig) > 1:
+                    wandb.log({"threshold_plot": wandb.Image(fig[1], caption="Threshold Sweep Plot")})
+                    plt.close(fig[1])
+
+                # Log per-object metrics plot
+                if len(fig) > 2:
+                    wandb.log({"per_object_metrics": wandb.Image(fig[2], caption="Per-Object Performance Metrics")})
+                    plt.close(fig[2])
+
             if wandb.run is not None:
                 wandb.log(train_log)
-                # if fig is not None:
-                #     wandb.log({"unity_ece_histogram": wandb.Image(fig, caption=f"ECE Histogram")})
-                #     plt.close(fig)
-    
+
             if self.lr_scheduler is not None:
                 self.lr_scheduler.step()
-
-
 
     def save_checkpoint(self, epoch):
         path = self.checkpoints_folder / f'epoch_{epoch:04d}.tar'
@@ -330,9 +147,8 @@ class Trainer(object):
 
     def compute_metrics(self, batch, n_counter=1):
         inputs = self.model.get_inputs(batch, self.device, n_counter)
-        output = self.get_outputs(inputs, n_counter)
+        output = self.model(inputs)
         output['obj_logit'] = torch.sigmoid(output['obj_logit'])  # Apply sigmoid to logits
-        # output = self.get_outputs(inputs, is_training=False)
         loss, wandb_losses = self.compute_loss(batch, output)
 
         probs, labels = None, None
@@ -542,7 +358,6 @@ class Trainer(object):
         recall = recall_score(y_true, y_pred)
         f1 = f1_score(y_true, y_pred)
         auc_roc = roc_auc_score(y_true, y_prob)  # Uses probabilities instead of hard labels
-        cm = confusion_matrix(y_true, y_pred)
         acc = (y_true == y_pred).mean()
 
         # Custom metric 1: % of true positives with low predicted prob (< 0.7)
@@ -560,7 +375,6 @@ class Trainer(object):
             "Recall": recall,
             "F1-Score": f1,
             "AUC-ROC": auc_roc,
-            # "Confusion Matrix": cm,
             "Low Confidence on Positives (<0.7)": pct_low_conf_pos,
             "High Confidence on Negatives (>0.5)": pct_high_conf_neg,
             "Accuracy": acc
@@ -694,15 +508,3 @@ class Trainer(object):
             return val_log, figures
         else:
             return val_log
-        
-
-    
-    def test_step(self, batch, n_counter):
-        with torch.no_grad():
-            test_metrics, test_counters = {}, {}
-            wandb_losses, tmp_metrics, tmp_counters, probs, labels = self.compute_metrics(batch, n_counter)
-            if self.cfg.model_name == "infer":
-                test_metrics.update(tmp_metrics)
-                test_counters.update(tmp_counters)
-
-        return wandb_losses, test_metrics, test_counters, probs, labels

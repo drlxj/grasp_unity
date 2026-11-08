@@ -2,10 +2,8 @@ import argparse
 import logging
 import os
 import shutil
-import logging
 from pathlib import Path
 
-import numpy as np
 import torch
 
 from popup.core.trainer import Trainer
@@ -18,9 +16,9 @@ def main(cfg, variant="dual"):
     # dual: hand + object branches with fusion head (popup/models/object_popup.py)
     # single: one MLP on concatenated hand + object features (popup/models/object_popup_single_branch.py)
     if variant == "single":
-        from popup.models.object_popup_single_branch import InferenceNet, GrabNet
+        from popup.models.object_popup_single_branch import InferenceNet
     else:
-        from popup.models.object_popup import InferenceNet, GrabNet
+        from popup.models.object_popup import InferenceNet
 
     # environment setup
     torch.backends.cudnn.enabled = True
@@ -36,18 +34,10 @@ def main(cfg, variant="dual"):
     for dataset in cfg.datasets:
         if dataset == "grab" or dataset== "hog":
             dataset_path = cfg.grab_path if dataset == "grab" else cfg.hog_path
-            # train_ds = InferDataset(
-            #     cfg, dataset_path, objects=cfg.split[f"train_{dataset}_objects"], subjects=cfg.split[f"train_{dataset}_subjects"],
-            #     actions=cfg.split["train_actions"], data_mode="train"
-            # )
-            train_ds = InferDataset(
+            train_datasets.append(InferDataset(
                 cfg, dataset_path, objects=cfg.split[f"train_{dataset}_objects"], subjects=cfg.split[f"train_{dataset}_subjects"],
                 actions=cfg.split["train_actions"], data_mode="train", dataset=dataset
-            )
-            if dataset == "grab":
-                train_datasets.extend([train_ds])
-            else:
-                train_datasets.extend([train_ds] )
+            ))
             val_datasets.append(InferDataset(
                 cfg, dataset_path, objects=cfg.split[f"val_{dataset}_objects"], subjects=cfg.split[f"val_{dataset}_subjects"],
                 actions=cfg.split["val_actions"], data_mode="val", dataset=dataset
@@ -69,9 +59,6 @@ def main(cfg, variant="dual"):
     logging.info(f"Val data length: {len(val_dataset)}")
 
     if cfg.model_name == "infer":
-        network = InferenceNet(**cfg.model_params)
-    elif cfg.model_name == "pos":
-        # network = GrabNet()
         network = InferenceNet(**cfg.model_params)
     else:
         raise RuntimeError(f"Unknown model {cfg.model_name}")

@@ -77,31 +77,14 @@ class ExperimentConfig:
         # GRAB
         self.split = dict(self.split)
         self.split["gen_path"] = self.split.get("gen_path", self.grab_path)
-        # self.split["train_grab_subjects"] = self.split.get("train_grab_subjects", "train")
-        # self.split["val_grab_subjects"] = self.split.get("val_grab_subjects", "val")
-        # self.split["train_hog_subjects"] = self.split.get("train_hog_subjects", "train")
-        # self.split["val_hog_subjects"] = self.split.get("val_hog_subjects", "val")
         self.split["objects"] = self.split.get("objects", [])
         for k in ["train_grab_objects", "val_grab_objects", "gen_objects"]:
             self.split[k] = self.split.get(k,  self.split["objects"])
         for k in ["train_actions", "val_actions", "gen_subjects","gen_actions"]:
             self.split[k] = self.split.get(k, [])
 
-        # grab_subjects_mapping = {
-        #     "train": list(range(1, 9)),
-        #     "val": [9, 10],
-        #     "test": [9, 10]
-        # }
         for k in ["train_grab_subjects", "val_grab_subjects", "train_hog_subjects", "val_hog_subjects", "gen_subjects"]:
-            # if isinstance(self.split[k], str):
-            #     assert self.split[k] in ["train", "test", "val"], f"{k} string can be train, test or val"
-            #     self.split[k] = grab_subjects_mapping[self.split[k]]
-            # else:
-            #     # assert len(self.grab[k]) <= 10, f"Incorrect {k}: {self.grab[k]}"
-            #     # assert set(self.grab[k]).issubset(set(range(1, 12))), f"Incorrect {k}: {self.grab[k]}"
-            #     pass
             self.split[k] = [f"s{s}" for s in self.split[k] if k in self.split.keys()]
-
 
     def update(self, **kwargs):
         self.__dict__.update(kwargs)
