@@ -9,12 +9,13 @@ grab_inference_0026/
 ├── code/                  # training / evaluation code (snapshot of ~/popup/grab-inference, Dec 2025)
 │   ├── eval_ckpt.py       # evaluate a checkpoint on the validation split (no training)
 │   ├── reproduce.sh       # runs all 8 experiments (eval or train)
-│   ├── train.py           # original training script + --variant {dual,single}
+│   ├── train.py           # training script, --variant {dual,single}
 │   ├── popup/models/object_popup.py                # dual-branch model
 │   ├── popup/models/object_popup_single_branch.py  # single-branch model
 │   ├── scenarios/         # split definitions (subjects / objects) + hyper-parameters
-│   ├── configs/           # data / experiment paths
-│   └── data/              # BPS basis files
+│   ├── configs/           # data / experiment paths, wandb account
+│   ├── tests/             # baseline of the outputs, to check refactors
+│   └── README.md          # which file does what
 ├── checkpoints/<experiment>/epoch_0119.tar     # final model (epoch 119 of 120)
 └── reference_results/<experiment>/run-*/        # original wandb summary, config, console log
 ```
@@ -37,8 +38,8 @@ F1, AUC-ROC and trial top-1/top-3 are also written to the output json.
 
 ## Setup
 
-1. Environment: `conda env create -f code/environment.yml` (the original runs used the `grab`
-   env on saimaa: Python 3.9, wandb 0.19.11; exact pip list in `reference_results/*/run-*/requirements.txt`).
+1. Environment: `conda env create -f code/environment.yml`: the packages the code imports, pinned to the
+   versions of the original runs on saimaa (`grab` env; full pip list in `reference_results/*/run-*/requirements.txt`).
 2. Data. The project configs point to these folders on **saimaa** (readable there):
 
    | Config key | Path | Size | Used by |
@@ -64,8 +65,8 @@ bash reproduce.sh train                                  # retrain everything (1
 ```
 
 Experiment folders (logs, checkpoints, wandb) are created under `code/experiments/` (`EXP_ROOT` in the configs).
-Training logs to wandb by default (`entity=drlxj_518` hard-coded in `popup/utils/exp.py`);
-add `-nowb` to the `train.py` line in `reproduce.sh` or change the entity to your own.
+Training logs to wandb by default (`WANDB_PROJECT` / `WANDB_ENTITY` in the project configs);
+add `-nowb` to the `train.py` line in `reproduce.sh` or change them to your own.
 
 ## Things to know
 
