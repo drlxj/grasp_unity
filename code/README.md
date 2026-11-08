@@ -67,4 +67,3 @@ in the same commit.
 ## Known issues, not fixed yet
 
 - Weight decay and the `regular` loss term both penalise the weights.
-- Resuming from epoch N trains epoch N again.

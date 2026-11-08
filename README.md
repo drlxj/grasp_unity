@@ -80,8 +80,9 @@ add `-nowb` to the `train.py` line in `reproduce.sh` or change them to your own.
   reconstructed from the editor history at the time of that run); `..._test_grab` validates on GRAB.
   There are no GRAB baselines for cross-subject / cross-object yet.
 - **Retraining will not give bit-identical numbers** (random init, augmentation, shuffling, cudnn). Expect small differences.
-- **Do not resume with `train.py -ep <name>:119` to "evaluate"**: it trains one more epoch before validating.
-  `0026_dual_branch_cross_object` was re-run this way; its checkpoint and the table above correspond to the
-  last of its three wandb runs (`reference_results/0026_dual_branch_cross_object/run-20251204_133229-*`).
-  Use `eval_ckpt.py` for evaluation.
+- **Use `eval_ckpt.py` for evaluation, not `train.py -ep <name>:119`.** Resuming now starts at the epoch after the
+  checkpoint, so with 120 epochs this does nothing. The original code restarted at the checkpoint's own epoch,
+  so it trained epoch 119 once more before validating. `0026_dual_branch_cross_object` was re-run that way;
+  its checkpoint and the table above correspond to the last of its three wandb runs
+  (`reference_results/0026_dual_branch_cross_object/run-20251204_133229-*`).
 - Validation loads val-split data only; `val_*_subjects = []` for a dataset means it contributes 0 samples.

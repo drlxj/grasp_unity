@@ -92,7 +92,7 @@ class Trainer:
         }, path)
 
     def load_checkpoint(self):
-        """Restores model, optimizer and scheduler from cfg.checkpoint_path; returns the start epoch."""
+        """Restores model, optimizer and scheduler from cfg.checkpoint_path; returns the epoch to train next."""
         if self.cfg.checkpoint_path is None:
             return 0
         logging.info(f'Loaded checkpoint from: {self.cfg.checkpoint_path}')
@@ -104,4 +104,5 @@ class Trainer:
         scheduler_state_dict = checkpoint.get("scheduler_state_dict", None)
         if self.lr_scheduler is not None and scheduler_state_dict is not None:
             self.lr_scheduler.load_state_dict(scheduler_state_dict)
-        return checkpoint['epoch']
+        # the checkpoint is saved after its epoch finished, so training goes on with the next one
+        return checkpoint['epoch'] + 1
