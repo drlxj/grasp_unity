@@ -86,7 +86,7 @@ class InferDataset(Dataset):
                 # positives (ir_1_oor_1) and negatives (ir_0_oor_0) of this session
                 npz_files_pos = list(trial.rglob("features_ir_1_oor_1*.npz"))
                 npz_files_neg = list(trial.rglob("features_ir_0_oor_0*.npz"))
-                npz_files = list(set(npz_files_pos + npz_files_neg))
+                npz_files = sorted(set(npz_files_pos + npz_files_neg))
                 for npz in npz_files:
                     object_path = npz.stem
                     matching_obj = next((obj for obj in self.objects if obj in object_path), None)
@@ -101,7 +101,7 @@ class InferDataset(Dataset):
         elif dataset == "grab":
             count_neg = 0
             for trial in self.trial_list:
-                npz_files = list(trial.rglob("features*.npz"))
+                npz_files = sorted(trial.rglob("features*.npz"))
                 for npz in npz_files:
                     object_path = npz.parents[1].name
                     matching_obj = next((obj for obj in self.objects if obj in object_path), None)
