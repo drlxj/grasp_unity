@@ -15,7 +15,7 @@ ORG_DATASET = MODEL_DIR.parent / "dataset" / "ORG_dataset"
 
 OUTPUTS = MODEL_DIR / "outputs" / "org_dataset"
 TRIALS_CSV = OUTPUTS / "trials.csv"            # core/scan_org_dataset.py
-OFFSETS_CSV = OUTPUTS / "pose_offsets.csv"     # core/compute_pose_offsets.py
+OFFSETS_CSV = OUTPUTS / "legacy" / "pose_offsets.csv"  # legacy/compute_pose_offsets.py
 BLENDER_OUT = OUTPUTS / "showcase" / "blender"
 
 if str(MODEL_DIR) not in sys.path:

@@ -17,7 +17,7 @@ much of the gap is the whole hand turning, not the fingers changing shape.
 Only trials that reached the in-reach phase have both keyframes: every target trial
 (trial 0), plus the replacements the participant accepted out of reach.
 
-Usage (from visualization/): python core/compute_pose_offsets.py [--out outputs/org_dataset/pose_offsets.csv]
+Usage (from visualization/): python legacy/compute_pose_offsets.py [--out outputs/org_dataset/legacy/pose_offsets.csv]
 """
 import argparse
 import csv

@@ -19,7 +19,7 @@ turn from the default orientation, 0 in the one session per participant that sho
 
 Every cell carries both of its trial's postures: `hand`, the in-reach grasp, and
 `hand_oor`, the out-of-reach gesture made before it, aligned with it the way the paper
-compares them (compute_pose_offsets.py): wrist on wrist, by translation only, so
+compares them (legacy/compute_pose_offsets.py): wrist on wrist, by translation only, so
 `offset_cm`, each joint's distance between the two, is that trial's row of
 pose_offsets.csv.
 
