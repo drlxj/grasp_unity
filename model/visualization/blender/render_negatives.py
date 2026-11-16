@@ -6,7 +6,7 @@ tools/compose_negatives.py lays them out with their marks.
 
 Runs inside Blender:
   blender -b --factory-startup --python render_negatives.py -- --scenes <scenes_negatives>
-          --out <dir> [--far 1.0] [--size 1400] [--samples 128] [--hand skeleton|fingers]
+          --out <dir> [--far 1.0] [--size 1400] [--samples 128] [--hand skeleton|fingers|mano]
 writes <dir>/<index>_<object>.png, on render_hero's floor; <index>_<object>_content.png,
 the hand and object alone, for the figure to fade the floor under; and boxes.json, for
 each image where everything in view falls in the frame.
@@ -19,7 +19,8 @@ with clear floor between it and the hand in view: it is out of reach. One floor 
 lowest hand and one camera at the eye, upright, framing every hand, object and shadow,
 so the floor runs on from image to image and sizes compare. The object keeps its grey:
 the mark carries the verdict. --hand fingers draws each finger's joints in its own hue
-(org_style.FINGER_HEX), a trial look; the figure is otherwise the same.
+(org_style.FINGER_HEX), and --hand mano draws the hand as core/fit_mano.py's MANO mesh,
+moved as its skeleton is: trial looks; the figure is otherwise the same.
 """
 import argparse
 import json
@@ -31,11 +32,12 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bl_common import Y_UP_TO_Z_UP, hex_to_linear, look_at, material, new_camera, script_args, world_verts  # noqa: E402
+from bl_common import (Y_UP_TO_Z_UP, hex_to_linear, link_mesh, look_at, material, new_camera, script_args,  # noqa: E402
+                       world_verts)
 from bl_hand import add_skeleton, skeleton_points, tint_material  # noqa: E402
 from org_style import BONE_HEX, FINGER_HEX, JOINT_HEX  # noqa: E402
 from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_hand, add_lights, cast_shadows,  # noqa: E402
-                         fresh_scene, from_eye, grey, place, points_box)
+                         fresh_scene, from_eye, grey, occluded, place, points_box)
 
 LOWER_M = 0.12  # the hands and floor under the eye: seen from higher up, the hand clears the object beyond it
 
@@ -47,7 +49,14 @@ def finger_hand(hand, spec):
                         tint_material(), material("Bone", BONE_HEX, 0.35), joint_colors=colors)
 
 
-HANDS = dict(skeleton=add_hand, fingers=finger_hand)
+def mano_hand(verts, spec):
+    """The MANO mesh (verts in the world's axes, spec["faces"]), smooth, in the joints' grey."""
+    mesh = bpy.data.meshes.new("Hand")
+    mesh.from_pydata((np.asarray(verts) @ np.array(Y_UP_TO_Z_UP).T).tolist(), [], spec["faces"])
+    return [link_mesh("Hand", mesh, occluded(material("Hand", JOINT_HEX, 0.5), LIGHTINGS["key"]["ao"]))]
+
+
+HANDS = dict(skeleton=add_hand, fingers=finger_hand, mano=mano_hand)
 
 
 def main():
@@ -72,6 +81,12 @@ def main():
     # One floor, under the lowest hand, and one spot on it, straight ahead beyond that point.
     args.floor_z = min(float(skeleton_points(h, spec["skeleton"])[:, 2].min())
                        for h in hands.values()) - spec["joint_radius"] - GROUND["drop"]
+    if args.hand == "mano":  # the meshes, moved as their skeletons; the floor under them
+        mano = np.load(args.scenes / "mano.npz")
+        spec["faces"] = mano["faces"].tolist()
+        eyes = {c["object"]: np.array(c["eye"]) for c in spec["clips"]}
+        hands = {name: mano[f"verts_{name}"] - eyes[name] - middles[name] + anchor for name in raw}
+        args.floor_z = min(float((h @ np.array(Y_UP_TO_Z_UP).T)[:, 2].min()) for h in hands.values()) - GROUND["drop"]
     ahead = (np.array(Y_UP_TO_Z_UP) @ anchor)[:2]
     spot = ahead / np.linalg.norm(ahead) * args.far
 

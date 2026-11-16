@@ -17,6 +17,8 @@ OUTPUTS = MODEL_DIR / "outputs" / "org_dataset"
 TRIALS_CSV = OUTPUTS / "trials.csv"            # core/scan_org_dataset.py
 OFFSETS_CSV = OUTPUTS / "legacy" / "pose_offsets.csv"  # legacy/compute_pose_offsets.py
 BLENDER_OUT = OUTPUTS / "showcase" / "blender"
+# MANO (mano.is.tue.mpg.de), not in the repository: mano_v1_2.zip unzipped next to grasp_unity/.
+MANO_MODELS = MODEL_DIR.parent.parent / "mano_v1_2" / "mano_v1_2" / "models"
 
 if str(MODEL_DIR) not in sys.path:
     sys.path.insert(0, str(MODEL_DIR))
