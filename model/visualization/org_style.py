@@ -61,6 +61,10 @@ BONE_RADIUS = 0.0038
 # thinner by GHOST_SCALE, so it reads as "where the hand was" without hiding the other.
 GHOST_HEX = "#a3a8b0"
 GHOST_SCALE = 0.35
+# A hand whose joints say which finger they belong to (a trial look for Demo 3): one
+# muted hue per finger, the wrist left JOINT_HEX. Kept soft so five hues side by side
+# do not tire the eye, and the little finger's rose well off the verdict red.
+FINGER_HEX = ("#c4a36e", "#8eab84", "#6f9bb5", "#9d8dbd", "#bf8fa6")  # thumb, index, middle, ring, little
 
 # An object that carries no verdict (every grasp of a stage is a target grasp): a
 # neutral warm grey.

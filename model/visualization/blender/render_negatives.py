@@ -6,7 +6,7 @@ tools/compose_negatives.py lays them out with their marks.
 
 Runs inside Blender:
   blender -b --factory-startup --python render_negatives.py -- --scenes <scenes_negatives>
-          --out <dir> [--far 1.0] [--size 1400] [--samples 128]
+          --out <dir> [--far 1.0] [--size 1400] [--samples 128] [--hand skeleton|fingers]
 writes <dir>/<index>_<object>.png, on render_hero's floor; <index>_<object>_content.png,
 the hand and object alone, for the figure to fade the floor under; and boxes.json, for
 each image where everything in view falls in the frame.
@@ -18,7 +18,8 @@ its turn, set down on the floor at --far from the eye, straight ahead beyond tha
 with clear floor between it and the hand in view: it is out of reach. One floor under the
 lowest hand and one camera at the eye, upright, framing every hand, object and shadow,
 so the floor runs on from image to image and sizes compare. The object keeps its grey:
-the mark carries the verdict.
+the mark carries the verdict. --hand fingers draws each finger's joints in its own hue
+(org_style.FINGER_HEX), a trial look; the figure is otherwise the same.
 """
 import argparse
 import json
@@ -30,12 +31,23 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bl_common import Y_UP_TO_Z_UP, look_at, new_camera, script_args, world_verts  # noqa: E402
-from bl_hand import skeleton_points  # noqa: E402
-from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_lights, build, cast_shadows,  # noqa: E402
-                         fresh_scene, from_eye, points_box)
+from bl_common import Y_UP_TO_Z_UP, hex_to_linear, look_at, material, new_camera, script_args, world_verts  # noqa: E402
+from bl_hand import add_skeleton, skeleton_points, tint_material  # noqa: E402
+from org_style import BONE_HEX, FINGER_HEX, JOINT_HEX  # noqa: E402
+from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_hand, add_lights, cast_shadows,  # noqa: E402
+                         fresh_scene, from_eye, grey, place, points_box)
 
 LOWER_M = 0.12  # the hands and floor under the eye: seen from higher up, the hand clears the object beyond it
+
+
+def finger_hand(hand, spec):
+    """The skeleton hand, each joint in its finger's hue (joints 1-4 thumb ... 17-20 little)."""
+    colors = [hex_to_linear(JOINT_HEX if j == 0 else FINGER_HEX[(j - 1) // 4]) for j in range(len(hand))]
+    return add_skeleton(hand, spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
+                        tint_material(), material("Bone", BONE_HEX, 0.35), joint_colors=colors)
+
+
+HANDS = dict(skeleton=add_hand, fingers=finger_hand)
 
 
 def main():
@@ -45,6 +57,7 @@ def main():
     p.add_argument("--far", type=float, default=FLOOR_FAR_M, help="metres across the floor the object is shown from the eye")
     p.add_argument("--size", type=int, default=1400)
     p.add_argument("--samples", type=int, default=128)
+    p.add_argument("--hand", choices=sorted(HANDS), default="skeleton")
     args = script_args(p)
     args.scenes, args.out = args.scenes.resolve(), args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -66,7 +79,7 @@ def main():
         """A fresh scene with this clip's hand and object, laid out as above."""
         pose = dict(object=c["object"], obj_rot=c["obj"]["rot"], obj_trans=c["obj"]["trans"])
         scene = fresh_scene(samples)
-        parts = build(args, spec, hands[c["object"]], pose)
+        parts = HANDS[args.hand](hands[c["object"]], spec) + [place(args, pose, grey(args))]
         bpy.context.view_layer.update()
         obj, verts = parts[-1], world_verts(parts[-1])
         obj.location.x += spot[0] - (verts[:, 0].min() + verts[:, 0].max()) / 2
