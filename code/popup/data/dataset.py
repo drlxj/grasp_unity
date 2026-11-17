@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import List
 
@@ -53,6 +54,12 @@ class InferDataset(Dataset):
         self.collect_npz_files(dataset, data_mode)
 
         self.dataset = dataset
+
+        # Read every sample once, here: the model is small enough that reading the npz files
+        # in every epoch, not the GPU, set the training speed. Only what __getitem__ returns
+        # is kept (about 17 KB a sample), and the samples come back exactly as read.
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            self.samples = list(pool.map(self.load_sample, range(len(self.data["path"]))))
 
         print(f"Length of {data_mode} dataset: ", len(self.data["path"]))
 
@@ -114,8 +121,11 @@ class InferDataset(Dataset):
             print(f"Number of negative samples: {count_neg}")
 
     def __getitem__(self, index):
+        return dict(self.samples[index])
+
+    def load_sample(self, index):
         data_path = self.data['path'][index]
-        features = np.load(data_path, allow_pickle=True, mmap_mode='r')
+        features = np.load(data_path, allow_pickle=True)
 
         hand_joints = features["subject_joints_pos_rel2wrist"]
         if hand_joints.shape == (20, 3):

@@ -26,7 +26,7 @@ class ExperimentConfig:
     datasets: List = field(default_factory=lambda: ["grab", "hog"])
     grab_path: Path = None
     hog_path: Path = None
-    workers: int = 8
+    workers: int = 0  # the datasets are held in memory, so worker processes only add start-up time
 
     # checkpoint to resume training from, or to evaluate
     epoch: int = 0
@@ -110,7 +110,7 @@ def init_experiment(args, train=True):
         # DATASET
         grab_path=GRAB_PATH,
         hog_path=HOG_PATH,
-        workers=args.workers if args.workers is not None else scenario.get("workers", 8),
+        workers=args.workers if args.workers is not None else scenario.get("workers", 0),
         datasets=scenario.get("datasets", ["grab", "hog"]),
         split=scenario.get("split", {}),
         # TRAINING
@@ -203,10 +203,11 @@ def get_checkpoint_path(checkpoints_folder: Path, epoch: int):
 def get_next_experiment_number(exp_root: Union[Path, str]):
     # naming pattern: {number:04d}_{name:s}
     exp_root = Path(exp_root)
-    exps = sorted(exp_root.glob("????_*"))
+    # only numbered folders count; "????_*" alone would also match e.g. full_dual_within
+    exps = sorted(p for p in exp_root.glob("????_*") if p.name[:4].isdigit())
     if len(exps) == 0:
         exp_number = 0
     else:
-        exp_number = int(str(exps[-1].name).split("_")[0]) + 1
+        exp_number = int(exps[-1].name[:4]) + 1
 
     return exp_number
