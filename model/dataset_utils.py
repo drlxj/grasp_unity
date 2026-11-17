@@ -160,11 +160,16 @@ def save_feature_npz(path, feat):
     )
 
 
-def get_save_path(output_base, user_id, object_name, json_idx, trial_idx, ir_label, oor_label):
-    """Return path under preprocessed_dataset/{user}/{object}_{json_idx}/t_{trial_idx}/features_ir_*_oor_*_*.npz"""
+def get_save_path(output_base, user_id, target_name, json_idx, trial_idx, ir_label, oor_label, object_name):
+    """Return {output_base}/{user}/{target}_{json_idx}/t_{trial_idx}/features_ir_*_oor_*_{object}.npz
+
+    The folder is the session, named after its target object; the file is named after the
+    object of this pair (the target itself, or one of the 5 shown instead), which is what
+    the training code filters objects by.
+    """
     if oor_label == 2 or ir_label == 2:
         return Path(output_base) / "not_sure" / f"features_not_sure_{object_name}.npz"
-    base = Path(output_base) / user_id / f"{object_name}_{json_idx}" / f"t_{trial_idx}"
+    base = Path(output_base) / user_id / f"{target_name}_{json_idx}" / f"t_{trial_idx}"
     return base / f"features_ir_{ir_label}_oor_{oor_label}_{object_name}.npz"
 
 
