@@ -6,7 +6,7 @@ tools/compose_negatives.py lays them out with their marks.
 
 Runs inside Blender:
   blender -b --factory-startup --python render_negatives.py -- --scenes <scenes_negatives>
-          --out <dir> [--far 1.0] [--size 1400] [--samples 128] [--hand skeleton|fingers|mano]
+          --out <dir> [--far 1.0] [--size 1400] [--samples 128] [--hand skeleton|fingers|fingers_grey|mano]
 writes <dir>/<index>_<object>.png, on render_hero's floor; <index>_<object>_content.png,
 the hand and object alone, for the figure to fade the floor under; and boxes.json, for
 each image where everything in view falls in the frame.
@@ -19,7 +19,8 @@ with clear floor between it and the hand in view: it is out of reach. One floor 
 lowest hand and one camera at the eye, upright, framing every hand, object and shadow,
 so the floor runs on from image to image and sizes compare. The object keeps its grey:
 the mark carries the verdict. --hand fingers draws each finger's joints in its own hue
-(org_style.FINGER_HEX), and --hand mano draws the hand as core/fit_mano.py's MANO mesh,
+(org_style.FINGER_HEX), --hand fingers_grey in a white-to-grey step per finger
+(FINGER_GREY_HEX), and --hand mano draws the hand as core/fit_mano.py's MANO mesh,
 moved as its skeleton is: trial looks; the figure is otherwise the same.
 """
 import argparse
@@ -35,16 +36,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bl_common import (Y_UP_TO_Z_UP, hex_to_linear, link_mesh, look_at, material, new_camera, script_args,  # noqa: E402
                        world_verts)
 from bl_hand import add_skeleton, skeleton_points, tint_material  # noqa: E402
-from org_style import BONE_HEX, FINGER_HEX, JOINT_HEX  # noqa: E402
+from org_style import BONE_HEX, FINGER_GREY_HEX, FINGER_HEX, JOINT_HEX  # noqa: E402
 from render_hero import (FLOOR_FAR_M, GROUND, LIGHTINGS, add_ground, add_hand, add_lights, cast_shadows,  # noqa: E402
                          fresh_scene, from_eye, grey, occluded, place, points_box)
 
 LOWER_M = 0.12  # the hands and floor under the eye: seen from higher up, the hand clears the object beyond it
 
 
-def finger_hand(hand, spec):
-    """The skeleton hand, each joint in its finger's hue (joints 1-4 thumb ... 17-20 little)."""
-    colors = [hex_to_linear(JOINT_HEX if j == 0 else FINGER_HEX[(j - 1) // 4]) for j in range(len(hand))]
+def finger_hand(hand, spec, hexes=FINGER_HEX):
+    """The skeleton hand, each joint in its finger's colour of `hexes` (joints 1-4 thumb ... 17-20 little)."""
+    colors = [hex_to_linear(JOINT_HEX if j == 0 else hexes[(j - 1) // 4]) for j in range(len(hand))]
     return add_skeleton(hand, spec["skeleton"], spec["joint_radius"], spec["bone_radius"],
                         tint_material(), material("Bone", BONE_HEX, 0.35), joint_colors=colors)
 
@@ -56,7 +57,8 @@ def mano_hand(verts, spec):
     return [link_mesh("Hand", mesh, occluded(material("Hand", JOINT_HEX, 0.5), LIGHTINGS["key"]["ao"]))]
 
 
-HANDS = dict(skeleton=add_hand, fingers=finger_hand, mano=mano_hand)
+HANDS = dict(skeleton=add_hand, fingers=finger_hand, mano=mano_hand,
+             fingers_grey=lambda hand, spec: finger_hand(hand, spec, FINGER_GREY_HEX))
 
 
 def main():

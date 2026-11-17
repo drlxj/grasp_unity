@@ -65,6 +65,9 @@ GHOST_SCALE = 0.35
 # muted hue per finger, the wrist left JOINT_HEX. Kept soft so five hues side by side
 # do not tire the eye, and the little finger's rose well off the verdict red.
 FINGER_HEX = ("#c4a36e", "#8eab84", "#6f9bb5", "#9d8dbd", "#bf8fa6")  # thumb, index, middle, ring, little
+# The same without hue: white at the thumb, stepping evenly down to a grey a little
+# lighter than JOINT_HEX at the little finger.
+FINGER_GREY_HEX = ("#f2f2f0", "#dfe1e2", "#ccd0d4", "#b9bec5", "#a6adb7")
 
 # An object that carries no verdict (every grasp of a stage is a target grasp): a
 # neutral warm grey.
