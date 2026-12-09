@@ -4,7 +4,7 @@
 EXP_ROOT = "./experiments"
 # preprocessed GRAB data
 GRAB_PATH = "/work/luox4/object_popup_data/preprocessed_grab/grab_hands"
-# preprocessed Unity data, all 6 pairs per capture, positives x3 by rotation (augment_positives.py in grasp_unity/model)
+# preprocessed Unity data, all 6 pairs per capture, positives x3 by rotation (preprocess_data.py --form aug)
 HOG_PATH = "E:/PythonCodes/grasp_unity/dataset/preprocessed_dataset_aug"
 
 # wandb run destination, used unless train.py gets -nowb
