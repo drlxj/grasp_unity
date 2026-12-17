@@ -13,7 +13,7 @@ from app.obj_dataset import ObjectDataset
 from nets import InferenceNet
 
 _MODEL_DIR = Path(__file__).resolve().parent
-_DEFAULT_CKPT = _MODEL_DIR / "checkpoints" / "epoch_0119.tar"
+_DEFAULT_CKPT = _MODEL_DIR / "checkpoints" / "0026_dual_branch_within_subject.tar"
 _DEFAULT_NULL_POSE = _MODEL_DIR / "files" / "hand_joint_position_wo_orientation_1.npz"
 
 # Unity left-handed frame -> Python right-handed frame (mirror X axis)
