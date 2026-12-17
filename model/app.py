@@ -1,222 +1,166 @@
+"""Real-time UDP inference server for the DistanceGrasp Unity VR client."""
+
+import argparse
+from pathlib import Path
 import queue
 import numpy as np
 import torch
-import matplotlib.pyplot as plt
 
 from app.udp import UdpComms
-from app.messages import TelemetryMessage, CommandMessage, ObjectType
-from app.misc import quaternion_to_matrix, visualize_hand_obs
+from app.messages import TelemetryMessage, CommandMessage
+from app.misc import quaternion_to_matrix
 from app.obj_dataset import ObjectDataset
 from nets import InferenceNet
-from config import model_config
 
-def get_object_rotation_matrix(quat_unity, T_quat_unity2python):
-    """Convert Unity quaternions (N, 4) to rotation matrices (N, 3, 3)."""
-    # quat_unity shape: (N, 4) with Unity format (x, y, z, w)
-    # Convert to Python format (w, x, y, z)
-    quat_unity = quat_unity[:, [3, 0, 1, 2]]  # (N, 4)
-    quat_python = torch.einsum("ij,nj->ni", T_quat_unity2python, quat_unity)
-    
-    # Convert to rotation matrices
-    transformed_matrices = quaternion_to_matrix(quat_python)  # (N, 3, 3)
-    
-    return transformed_matrices
+_MODEL_DIR = Path(__file__).resolve().parent
+_DEFAULT_CKPT = _MODEL_DIR / "checkpoints" / "epoch_0119.tar"
+_DEFAULT_NULL_POSE = _MODEL_DIR / "files" / "hand_joint_position_wo_orientation_1.npz"
 
-data_queue = queue.Queue()
+# Unity left-handed frame -> Python right-handed frame (mirror X axis)
+R_UNITY2PYTHON = torch.tensor([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+T_QUAT_UNITY2PYTHON = torch.eye(4)
+T_QUAT_UNITY2PYTHON[1:, 1:] = -R_UNITY2PYTHON
 
-np.set_printoptions(precision=4, suppress=True)
 
-sock = UdpComms(ip="127.0.0.1", out_queue=data_queue, 
-                tx_port=20001, rx_port=20002,
-                enable_rx=True, suppress_warnings=True)
+def unity_quat_to_matrix(quat_unity: torch.Tensor) -> torch.Tensor:
+    """Convert Unity quaternions (N, 4) in (x, y, z, w) order to right-handed (N, 3, 3) rotation matrices."""
+    quat_wxyz = quat_unity[:, [3, 0, 1, 2]]
+    quat_python = torch.einsum("ij,nj->ni", T_QUAT_UNITY2PYTHON, quat_wxyz)
+    return quaternion_to_matrix(quat_python)
 
-# Inference model init & load
-# model = InferenceNet(config=model_config)
-# model.load()
-model = InferenceNet(**model_config).to('cpu')
-ckpt = torch.load(r'./checkpoints/0025_unityall_hand63_objects25_pos=neg.tar', map_location=torch.device('cpu'))  # Force loading on CPU
 
-model.load_state_dict(ckpt['model_state_dict'])
-model.eval()
-
-# Get object point cloud data
-obj_dataset = ObjectDataset()
-
-# Receiving and sending messages
-obj_bps_loaded = False
-actual_user_data = {'obj_bps':[], 'hand_obs': []}
-
-is_record = False
-count = 0
-
-R_unity2python = torch.tensor([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
-T_quat_unity2python = torch.eye(4)
-T_quat_unity2python[1:, 1:] = -R_unity2python
-
-hand_joint_position_null = np.load(r'./files/hand_joint_position_wo_orientation_1.npz')['hand_joint_position_wo_orientation']
-while True:
-    """
-    Receiving
-    """
-    # Receive the message from Unity
-    telemetry_packet = TelemetryMessage.from_bytes(data_queue.get())
-
-    # if not obj_bps_loaded:
-    print("Loading for the objects' orientation info") 
-    # Convert the point-cloud to bps data for each object in the scene
+def infer_frame(
+    telemetry_packet: TelemetryMessage,
+    model: InferenceNet,
+    obj_dataset: ObjectDataset,
+    null_hand_pose: np.ndarray = None,
+    null_threshold: float = 0.05,
+    canonical_object: bool = False,
+) -> CommandMessage:
+    """Run one inference step from a Unity TelemetryMessage and build the CommandMessage reply."""
     obj_types = telemetry_packet.object_types
     object_type_ids = telemetry_packet.object_type_ids
     num_objects = telemetry_packet.object_count
-    print("obj_types: ", obj_types)
 
-    obj_quats_unity = torch.Tensor(telemetry_packet.object_orientations) # (n_objects, 4) (w, x, y, z) quaternion
-    obj_rot_matrices = get_object_rotation_matrix(obj_quats_unity, T_quat_unity2python) # (n_objects, 3, 3)
-    
-    obj_positions = telemetry_packet.object_positions
+    obj_quats_unity = torch.as_tensor(telemetry_packet.object_orientations, dtype=torch.float32)
+    obj_rot_matrices = unity_quat_to_matrix(obj_quats_unity)  # (N, 3, 3)
 
-    # obj_dataset.visualize_obj(obj_types, obj_rot_matrices)
-    # obj_bps = torch.Tensor(obj_dataset.get_bps(obj_types, obj_rot_matrices)) # (n_objects, 1024)
-    obj_bps_loaded = True
-    print("Done")
+    # Hand joints: 20 Unity joints relative to wrist -> mirror X -> prepend wrist (0, 0, 0) -> (21, 3)
+    hand_joints_unity = torch.as_tensor(telemetry_packet.hand_joint_position, dtype=torch.float32)
+    hand_joints_py = torch.einsum("ij,nj->ni", R_UNITY2PYTHON, hand_joints_unity)
+    hand_joints_py = torch.cat([torch.zeros((1, 3)), hand_joints_py], dim=0)
 
-    # hand pose
-    hand_joint_position_unity = torch.Tensor(telemetry_packet.hand_joint_position) # (n_joints, 3)
-    hand_joint_position_python = torch.einsum("ij,nj->ni", R_unity2python, hand_joint_position_unity)
-    hand_joint_position_python = torch.cat([torch.zeros((1, 3)), hand_joint_position_python], dim=0) # (n_joints + 1, 3)
-    hand_joint_position_obs = hand_joint_position_python.expand((num_objects, -1,  -1))
+    # Optional null-gesture filter: return uniform 1.0 probabilities when hand matches resting template
+    is_null = False
+    if null_hand_pose is not None:
+        hand_root_quat = torch.as_tensor(telemetry_packet.hand_root_orientation, dtype=torch.float32).unsqueeze(0)
+        hand_root_rot = unity_quat_to_matrix(hand_root_quat).squeeze(0)
+        hand_wo_orientation = torch.einsum("ij,nj->ni", hand_root_rot.T, hand_joints_py).numpy()
+        joint_distances = np.linalg.norm(hand_wo_orientation - null_hand_pose, axis=1)
+        is_null = bool(np.all(joint_distances < null_threshold))
 
-    hand_root_position_unity = torch.Tensor(telemetry_packet.hand_root_position)
-    hand_root_position_python = torch.einsum("ij,j->i", R_unity2python, hand_root_position_unity)
-    global_hand_joint_position_python = hand_root_position_python + hand_joint_position_python
+    # Object point clouds in world-rotated orientation (O @ p), matching grab_inference_0026 checkpoints
+    obj_pcl = obj_dataset.get_pcl(obj_types, obj_rot_matrices)  # (N, 1024, 3)
 
-    hand_root_quats_unity = torch.Tensor(telemetry_packet.hand_root_orientation).unsqueeze(0)
-    hand_root_rot_matrix = get_object_rotation_matrix(hand_root_quats_unity, T_quat_unity2python).squeeze(0) 
-    # 去除hand root的orientation：将每个点从世界坐标系旋转回手部根节点局部坐标系
-    hand_joint_position_wo_orientation = torch.einsum("ij,nj->ni", hand_root_rot_matrix.T, hand_joint_position_python)
+    # Rotate hand joints into each object's local frame (O^T @ h)
+    R_world_to_obj = obj_rot_matrices.transpose(1, 2)  # (N, 3, 3)
+    hand_obs = hand_joints_py.unsqueeze(0).expand(num_objects, -1, -1)
+    hand_in_obj_frame = torch.einsum("nij,nkj->nki", R_world_to_obj, hand_obs)
 
-    joint_distances = np.linalg.norm(hand_joint_position_wo_orientation - hand_joint_position_null, axis=1)
-    if np.all(joint_distances < 0.05):
-        is_null = True
-    else:
-        is_null = False
+    if canonical_object:
+        # Legacy mode for pre-0026 checkpoints trained with unrotated object point clouds
+        obj_pcl = torch.einsum("nij,nkj->nki", R_world_to_obj, obj_pcl)
 
-    # # 保存hand_joint_position_wo_orientation到files文件夹
-    # from pathlib import Path
-    # files_dir = Path("./files")
-    # files_dir.mkdir(parents=True, exist_ok=True)
-    # save_path = files_dir / f"hand_joint_position_wo_orientation_1.npz"
-    # np.savez(
-    #     save_path,
-    #     hand_joint_position_wo_orientation=hand_joint_position_wo_orientation.detach().cpu().numpy(),
-    # )
-    # print(f"Saved hand_joint_position_wo_orientation to {save_path}")
-
-    # object pose
-    obj_pcl = obj_dataset.get_pcl(obj_types, obj_rot_matrices) # (n_obj, n_points, 3)
-    obj_transl =  torch.einsum("ij,nj->ni", R_unity2python, torch.tensor(obj_positions)) # (n_obj, 3)
-    obj_pcl_global = (obj_pcl + obj_transl.unsqueeze(1)).detach()
-
-    # convert to object-centric coordinates
-    def apply_rotation_to_points(points, rotation_matrix):
-        """Apply rotation matrix to points using einsum."""
-        return torch.einsum("ij,nj->ni", rotation_matrix, points)
-    
-    # # 可视化
-    # import trimesh
-    # # 预定义颜色常量
-    # OBJ_COLOR = np.array([255, 0, 0, 255])  # Red with full opacity
-    # HAND_COLOR = np.array([0, 0, 255, 255])  # Blue with full opacity
-    # for i in range(num_objects):
-    #     # 创建点云颜色
-    #     obj_pcl_colors = np.tile(OBJ_COLOR, (obj_pcl[i].shape[0], 1))
-    #     hand_pcl_colors = np.tile(HAND_COLOR, (hand_joint_position_obs[i].shape[0], 1))
-        
-    #     # 创建点云网格
-    #     obj_pcl_mesh = trimesh.PointCloud(obj_pcl[i], colors=obj_pcl_colors)
-    #     # hand_pcl_mesh = trimesh.PointCloud(hand_joint_position_obs[i], colors=hand_pcl_colors)
-    #     hand_pcl_mesh = trimesh.PointCloud(hand_joint_position_wo_orientation, colors=hand_pcl_colors)
-    #     axis = trimesh.creation.axis(origin_size=0.02, axis_length=0.1)
-
-    #     # 创建场景并显示
-    #     scene = trimesh.Scene([obj_pcl_mesh, hand_pcl_mesh, axis])
-    #     scene.show()
-    
-    # convert to object-centric coordinates
-    hand_joint_position_obs_copy = hand_joint_position_obs.clone()
-    for obj_idx, obj_rot_matrix in enumerate(obj_rot_matrices):
-        R_world_to_obj = obj_rot_matrix.T  # (3, 3)
-        
-        obj_pcl[obj_idx] = apply_rotation_to_points(obj_pcl[obj_idx], R_world_to_obj)
-        hand_joint_position_obs_copy[obj_idx] = apply_rotation_to_points(hand_joint_position_obs[obj_idx], R_world_to_obj)
-        
-
-    # for obj_idx, obj_name in enumerate(obj_types):
-    #     path = Path("session_npz_files/test") / f"{obj_name}.npz"
-    #     path.parent.mkdir(parents=True, exist_ok=True)
-        
-    #     np.savez(path, 
-    #             object_name=obj_name, 
-    #             object_orientation=obj_rot_matrices[obj_idx], 
-    #             object_point_cloud=obj_pcl[obj_idx], 
-    #             object_translation=obj_transl[obj_idx], 
-    #             subject_joints_pos_rel2wrist=hand_joint_position_obs_copy[obj_idx])
-
-    
-
-
-    """
-    Model run
-    """
     if not is_null:
-        with torch.no_grad():  
-            prediction = model(obj_pcl=obj_pcl, hand_joints=hand_joint_position_obs_copy)
-            obj_probs = torch.sigmoid(prediction["obj_logit"])
+        with torch.no_grad():
+            prediction = model(obj_pcl=obj_pcl, hand_joints=hand_in_obj_frame)
+            obj_probs = torch.sigmoid(prediction["obj_logit"]).reshape(-1).tolist()
     else:
-        obj_probs = torch.ones((num_objects, 1))
-        
-    obj_transls = torch.zeros((num_objects, 3))  
+        obj_probs = [1.0] * num_objects
 
-    # import trimesh
-    # obj_color = np.array([255, 0, 0, 255])  # Red with full opacity
-    # hand_color = np.array([0, 0, 255, 255])  # Blue with full opacity
-    
-    # obj_pcl_colors = np.tile(obj_color, (obj_pcl[0].shape[0], 1))
-    # hand_pcl_colors = np.tile(hand_color, (hand_joint_position_python.shape[0], 1))
-    
-    # # obj_pcl_mesh = trimesh.PointCloud(obj_pcl[0]+obj_transl[0], colors=obj_pcl_colors)
-    # obj_pcl_mesh = trimesh.PointCloud(obj_pcl[0]+obj_transls.detach().cpu().numpy()[0], colors=obj_pcl_colors)
-    # hand_pcl_mesh = trimesh.PointCloud(hand_joint_position_python, colors=hand_pcl_colors)
-    
-    # scene = trimesh.Scene([obj_pcl_mesh, hand_pcl_mesh])
-    # scene.show()
+    # Placeholder zeros kept to match Unity CommandMessage binary layout
+    obj_transls_np = np.zeros((num_objects, 3), dtype=np.float32)
 
-    """
-    Sending
-    """
-    # 转换坐标系并准备发送数据
-    obj_transls = torch.einsum("ik,nk->ni", R_unity2python, obj_transls)
-    obj_transls_np = obj_transls.detach().cpu().numpy()
-    
-    # 创建并发送命令消息
-    command_message = CommandMessage(
+    return CommandMessage(
         packetid=telemetry_packet.telemetry_packet_idx,
-        object_count=telemetry_packet.object_count,
+        object_count=num_objects,
         confidence_score=obj_probs,
         object_type_ids=object_type_ids,
         object_position=obj_transls_np,
-        # hand_root_position=telemetry_packet.hand_root_position
     )
-    sock.send(command_message.to_bytes())
 
-    """
-    Data collection 
-    """
-    # if is_record:
-    #     actual_user_data['hand_obs'] = torch.cat([actual_user_data['hand_obs'], hand_joint_position_python])
-    #     actual_user_data['obj_bps'] = torch.cat([actual_user_data['obj_bps'], obj_bps])
-    # else:
-    #     is_record = True
-    #     actual_user_data['hand_obs'] = hand_joint_position_python
-    #     actual_user_data["obj_bps"] = obj_bps
-    # np.savez("actual_data.npz", obj_bps=actual_user_data['obj_bps'], hand_obs= actual_user_data['hand_obs'] )
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="Real-time UDP inference server for DistanceGrasp Unity client.")
+    parser.add_argument(
+        "--ckpt",
+        type=Path,
+        default=_DEFAULT_CKPT,
+        help="Path to InferenceNet checkpoint (.tar or .pt).",
+    )
+    parser.add_argument(
+        "--null-pose",
+        type=Path,
+        default=_DEFAULT_NULL_POSE,
+        help="Optional .npz file containing resting hand pose for null-gesture filtering.",
+    )
+    parser.add_argument(
+        "--null-threshold",
+        type=float,
+        default=0.05,
+        help="Per-joint distance threshold (m) for null-gesture detection.",
+    )
+    parser.add_argument("--ip", type=str, default="127.0.0.1", help="Unity client IP address.")
+    parser.add_argument("--tx-port", type=int, default=20001, help="UDP port to send CommandMessage to Unity.")
+    parser.add_argument("--rx-port", type=int, default=20002, help="UDP port to receive TelemetryMessage from Unity.")
+    parser.add_argument(
+        "--canonical-object",
+        action="store_true",
+        help="Rotate object point clouds back to canonical pose (only for legacy pre-0026 checkpoints).",
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    np.set_printoptions(precision=4, suppress=True)
+
+    model = InferenceNet().to("cpu")
+    model.load(args.ckpt, map_location="cpu")
+    model.eval()
+
+    obj_dataset = ObjectDataset()
+
+    null_hand_pose = None
+    if args.null_pose and args.null_pose.exists():
+        null_hand_pose = np.load(args.null_pose)["hand_joint_position_wo_orientation"]
+        print(f"[ app ] loaded null hand pose: {args.null_pose}")
+    else:
+        print(f"[ app ] null hand pose file not found ({args.null_pose}); null-gesture filtering disabled.")
+
+    data_queue = queue.Queue()
+    sock = UdpComms(
+        ip=args.ip,
+        out_queue=data_queue,
+        tx_port=args.tx_port,
+        rx_port=args.rx_port,
+        enable_rx=True,
+        suppress_warnings=True,
+    )
+    print(f"[ app ] listening on {args.ip}:{args.rx_port}, replying to {args.ip}:{args.tx_port}")
+
+    while True:
+        telemetry_packet = TelemetryMessage.from_bytes(data_queue.get())
+        command_message = infer_frame(
+            telemetry_packet=telemetry_packet,
+            model=model,
+            obj_dataset=obj_dataset,
+            null_hand_pose=null_hand_pose,
+            null_threshold=args.null_threshold,
+            canonical_object=args.canonical_object,
+        )
+        sock.send(command_message.to_bytes())
+
+
+if __name__ == "__main__":
+    main()

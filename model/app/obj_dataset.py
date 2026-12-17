@@ -18,6 +18,8 @@ class ObjectDataset(object):
     # self.ds_path_hog = os.path.join(self.file_path, f"obj_hog.npz")
     self.ds_path = os.path.join(self.file_path, f"obj.npz")
     self.load_or_create_datset()
+    hog_path = os.path.join(self.file_path, "obj_hog.npz")
+    self.ds_hog = np.load(hog_path, allow_pickle=True)['ds'].item() if os.path.exists(hog_path) else {}
     self.bps_basis = self.ds["bps_basis"][::4]
 
   def load_or_create_datset(self):
@@ -92,7 +94,15 @@ class ObjectDataset(object):
         - obj_names: a list of str
         - rot_matrices: (N, 3, 3) torch.Tensor of rotation_matrix in unity coordination
         """
-        pcl_python = torch.cat([self.ds[name]["pcl"] for name in obj_names], dim=0)  #(n_obj, n_points, 3)
+        pcls = []
+        for name in obj_names:
+            if name in self.ds:
+                pcls.append(self.ds[name]["pcl"])
+            elif name in self.ds_hog:
+                pcls.append(self.ds_hog[name]["pcl"])
+            else:
+                raise KeyError(f"Object '{name}' not found in obj.npz or obj_hog.npz")
+        pcl_python = torch.cat(pcls, dim=0)  #(n_obj, n_points, 3)
         rotated_pcl_python = torch.einsum("nij, nmj -> nmi", rot_matrices, pcl_python)
         return rotated_pcl_python
 
