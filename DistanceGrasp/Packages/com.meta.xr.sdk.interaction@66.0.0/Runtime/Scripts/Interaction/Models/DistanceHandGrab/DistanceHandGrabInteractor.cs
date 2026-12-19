@@ -46,6 +46,10 @@ namespace Oculus.Interaction.HandGrab
         public string UserID = "test";
         [HideInInspector]
         public float MethodID {get; set; }
+        [HideInInspector]
+        public float GestureWeight { get; set; }
+        [HideInInspector]
+        public int CurrentPacketId { get; set; }
         public bool DebugSwitch {get; set;}
         public List<string> candidateScores = new List<string>(); // ours: List to store the scores
 

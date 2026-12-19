@@ -128,12 +128,26 @@ public class Session : MonoBehaviour
     /// </summary>
     private void LoadPrefabs()
     {
-        Prefabs = Resources.LoadAll<GameObject>(prefabFolderName);
-        if (Prefabs == null || Prefabs.Length == 0)
+        var loaded = Resources.LoadAll<GameObject>(prefabFolderName);
+        if (loaded == null || loaded.Length == 0)
         {
             Debug.LogError($"No prefabs found in folder: {prefabFolderName}");
             return;
         }
+
+        var validPrefabs = new List<GameObject>();
+        foreach (var prefab in loaded)
+        {
+            if (System.Enum.TryParse(prefab.name.ToUpper(), out ObjectType objType) && objType != ObjectType.NONE)
+            {
+                validPrefabs.Add(prefab);
+            }
+        }
+        if (validPrefabs.Count < loaded.Length)
+        {
+            Debug.LogWarning($"Session: Skipped {loaded.Length - validPrefabs.Count} prefabs not in ObjectType enum.");
+        }
+        Prefabs = validPrefabs.ToArray();
 
         FisherYatesShuffle(Prefabs);
         objectCount = Prefabs.Length;
@@ -272,15 +286,24 @@ public class Session : MonoBehaviour
     }
 }
 
-public class ExpConfig : MonoBehaviour
+public class ExpConfig
 {
     // Default method: Unity Original SDK
     public float MethodID = 0f;
-
+    // Legacy fields kept for ControlTaskManager compatibility
+    public float Weight = 0f;
+    public bool Occlusion = false;
+    public float AngularDistance = 0.15f;
 
     public ExpConfig(float methodID)
     {
         MethodID = methodID;
     }
 
+    public ExpConfig(float weight, bool occlusion, float dis)
+    {
+        Weight = weight;
+        Occlusion = occlusion;
+        AngularDistance = dis;
+    }
 }

@@ -15,7 +15,7 @@ public enum ObjectType
     EYEGLASSES = 10,
     FLASHLIGHT = 11,
     FRYINGPAN = 12,
-    GAMEBOARD = 13,
+    GAMECONTROLLER = 13,
     HAMMER = 14,
     HEADPHONES = 15,
     KNIFE = 16,
@@ -31,7 +31,7 @@ public enum ObjectType
     TEAPOT = 26,
     TOOTHPASTE = 27,
     WATCH = 28,
-    WATERINGCAN = 29,
+    WATERBOTTLE = 29,
     WINEGLASS = 30,
 }
 

@@ -110,11 +110,11 @@ public class SimpleTestManager : MonoBehaviour
         Session session = FindObjectOfType<Session>();
         string prefabFolderName = session.prefabFolderName;
         float angleStep = session.angleStep;
-        dataRecorder.InitializeExperiment(UserName, SessionType.ToString(), timeLimit, prefabFolderName, angleStep);
-        dataRecorder.RecordObjectInitialization(Objects);
+        dataRecorder?.InitializeExperiment(UserName, SessionType.ToString(), timeLimit, prefabFolderName, angleStep);
+        dataRecorder?.RecordObjectInitialization(Objects);
 
         // 清空之前的 trial 数据，开始新的 session
-        dataRecorder.ClearTrialData();
+        dataRecorder?.ClearTrialData();
 
         TrialIndex = 0;
         InvokeTest();
@@ -164,7 +164,7 @@ public class SimpleTestManager : MonoBehaviour
         {
             // Time is up, handle the timeout case here
             // 9: Timeout
-            dataRecorder.RecordGraspResultWithScores(SelectedObjectName, "timeout", 
+            dataRecorder?.RecordGraspResultWithScores(SelectedObjectName, "timeout", 
                 (float)(DateTime.Now - GraspingStartTime).TotalSeconds, currentPacketId-1);
             
             interactor.LastObject = interactor.TargetObject;
@@ -181,7 +181,7 @@ public class SimpleTestManager : MonoBehaviour
     {   
         // correctGestureFlag: 
         // 1: correct grasp
-        dataRecorder.RecordGraspResultWithScores(SelectedObjectName, "success", 
+        dataRecorder?.RecordGraspResultWithScores(SelectedObjectName, "success", 
             (float)(DateTime.Now - GraspingStartTime).TotalSeconds, currentPacketId-1);
         CompleteCurrentTrial(true);
     }
@@ -190,7 +190,7 @@ public class SimpleTestManager : MonoBehaviour
     {   
         // correctGestureFlag: 
         // 0: wrong grasp
-        dataRecorder.RecordGraspResultWithScores(SelectedObjectName, "wrong_object", 
+        dataRecorder?.RecordGraspResultWithScores(SelectedObjectName, "wrong_object", 
             (float)(DateTime.Now - GraspingStartTime).TotalSeconds, currentPacketId-1);
         WrongGrasp();
     }
@@ -233,7 +233,7 @@ public class SimpleTestManager : MonoBehaviour
         interactor.TargetObject = target.GetGameObject();
         interactor.Target = target;
         interactor.ResetPerformance();
-        dataRecorder.StartNewTrial(TrialIndex, TargetObjectName);
+        dataRecorder?.StartNewTrial(TrialIndex, TargetObjectName);
 
         Debug.Log($"UpdateTarget: {TargetObjectName}");
     }
@@ -243,7 +243,7 @@ public class SimpleTestManager : MonoBehaviour
     public void CompleteCurrentTrial(bool isSuccessful)
     {
 
-        dataRecorder.CompleteTrial(isSuccessful, WrongGraspCount, (float)(DateTime.Now - GraspingStartTime).TotalSeconds);
+        dataRecorder?.CompleteTrial(isSuccessful, WrongGraspCount, (float)(DateTime.Now - GraspingStartTime).TotalSeconds);
 
         if (audioSource != null)
         {
@@ -261,7 +261,7 @@ public class SimpleTestManager : MonoBehaviour
             else
             {
                 // 当前session结束，保存数据
-                dataRecorder.SaveDataToFiles();
+                dataRecorder?.SaveDataToFiles();
                 
                 // If all trials are finished, count down and move to the next session type
                 StartCoroutine(Start());

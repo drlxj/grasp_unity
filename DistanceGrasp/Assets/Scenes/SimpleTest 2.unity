@@ -38,7 +38,6 @@ RenderSettings:
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
   m_Sun: {fileID: 0}
-  m_IndirectSpecularColor: {r: 0.18028378, g: 0.22571412, b: 0.30692285, a: 1}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -3084,8 +3083,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   interactor: {fileID: 1717875438}
-  gestureWeight: 1
-  confidenceThreshold: 0
   DebugSwitch: 1
 --- !u!114 &1281254543
 MonoBehaviour:
@@ -3123,16 +3120,6 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  Prefabs: []
-  PrefabFolderName: Prefab_25_mini
-  objNames: []
-  allObjects: []
-  densityFactor: 1
-  boxSize: {x: 0.3, y: 0.3, z: 2}
-  objectLayer:
-    serializedVersion: 2
-    m_Bits: 0
-  depth: 2
 --- !u!4 &1281254545
 Transform:
   m_ObjectHideFlags: 0
@@ -5295,6 +5282,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f13ddd8780ee53a40abbe8fa14680ec1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  prefabFolderName: Prefab
+  angleStep: 3
+  Objects: []
+  objNames: []
 --- !u!1 &2116700215
 GameObject:
   m_ObjectHideFlags: 0
