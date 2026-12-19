@@ -1,6 +1,6 @@
 *.png
 *.ipynb
-*.meta
+# Never ignore *.meta in Unity projects — GUIDs in .meta files link scripts, prefabs, and scenes.
 .idea
 
 .DS_Store
