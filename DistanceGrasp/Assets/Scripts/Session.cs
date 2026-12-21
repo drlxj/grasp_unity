@@ -2,6 +2,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using Oculus.Interaction;
+using Oculus.Interaction.HandGrab;
+using Oculus.Interaction.DistanceReticles;
 
 public class Session : MonoBehaviour
 {
@@ -184,12 +187,53 @@ public class Session : MonoBehaviour
             GameObject instance = Instantiate(Prefabs[i % Prefabs.Length]);
             instance.name = Prefabs[i % Prefabs.Length].name;
             instance.transform.position = arcPositionList[i];
+            EnsureInteractableSetup(instance);
             
             Objects[i] = instance;
             objNames[i] = instance.name;
         }
 
         Debug.Log($"Placed {objectCount} objects in an arc with radius {arcRadius}, angle {arcAngle}°, and height range {deltaHeight}.");
+    }
+
+    private void EnsureInteractableSetup(GameObject instance)
+    {
+        Rigidbody rb = instance.GetComponent<Rigidbody>();
+        if (rb == null)
+        {
+            rb = instance.AddComponent<Rigidbody>();
+            rb.useGravity = false;
+            rb.isKinematic = true;
+        }
+        if (instance.GetComponentInChildren<Collider>() == null)
+        {
+            BoxCollider col = instance.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+        }
+        foreach (var dhgi in instance.GetComponentsInChildren<DistanceHandGrabInteractable>(true))
+        {
+            if (dhgi.Rigidbody == null)
+                dhgi.InjectRigidbody(rb);
+        }
+        foreach (var dgi in instance.GetComponentsInChildren<DistanceGrabInteractable>(true))
+        {
+            if (dgi.Rigidbody == null)
+                dgi.InjectRigidbody(rb);
+        }
+        foreach (var g in instance.GetComponentsInChildren<Grabbable>(true))
+        {
+            g.InjectOptionalTargetTransform(instance.transform);
+            g.InjectOptionalRigidbody(rb);
+        }
+        MeshFilter mf = instance.GetComponentInChildren<MeshFilter>();
+        if (mf != null)
+        {
+            foreach (var rdm in instance.GetComponentsInChildren<ReticleDataMesh>(true))
+            {
+                if (rdm.Filter == null)
+                    rdm.Filter = mf;
+            }
+        }
     }
 
     /// <summary>

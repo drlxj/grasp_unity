@@ -313,12 +313,13 @@ public class SimpleTestManager : MonoBehaviour
             {
                 var parts = scoreEntry.Split(new char[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
 
-                if (parts.Length >= 6)  // 现在有6列：PacketID, Name, Gesture, Pos, Weight, Final
+                if (parts.Length >= 5)  // 兼容5列(Name, Gesture, Pos, Weight, Final)与6列(含PacketID)
                 {   
+                    int offset = parts.Length >= 6 ? 1 : 0;
                     // final score bars
-                    string name = parts[1];  // 第1列是Name（跳过第0列PacketID）
+                    string name = parts[offset];
                     
-                    float finalScoreCandidateScores = float.Parse(parts[5]);  // 第5列是Final
+                    float finalScoreCandidateScores = float.Parse(parts[offset + 4]);
 
                     GameObject sliderObject = Instantiate(progressBarPrefab, ScoreText.transform);
                     Slider progressBar = sliderObject.GetComponent<Slider>();
@@ -344,7 +345,7 @@ public class SimpleTestManager : MonoBehaviour
                     progressBars.Add(progressBar);
 
                     // gesture score bars
-                    float gestureScoreCandidateScores = float.Parse(parts[2]);  // 第2列是Gesture
+                    float gestureScoreCandidateScores = float.Parse(parts[offset + 1]);
 
                     GameObject gesSliderObject = Instantiate(gesProgressBarPrefab, gesScoreText.transform);
                     Slider gesProgressBar = gesSliderObject.GetComponent<Slider>();
@@ -368,7 +369,7 @@ public class SimpleTestManager : MonoBehaviour
                     gesProgressBars.Add(gesProgressBar);
 
                     // position score bars
-                    float posScoreCandidateScores = float.Parse(parts[3]);  // 第3列是Pos
+                    float posScoreCandidateScores = float.Parse(parts[offset + 2]);
 
                     GameObject posSliderObject = Instantiate(posProgressBarPrefab, posScoreText.transform);
                     Slider posProgressBar = posSliderObject.GetComponent<Slider>();
@@ -418,11 +419,12 @@ public class SimpleTestManager : MonoBehaviour
             {
                 var parts = scoreEntry.Split(new char[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
 
-                if (parts.Length >= 6)  // 现在有6列：PacketID, Name, Gesture, Pos, Weight, Final
+                if (parts.Length >= 5 && index < progressBars.Count)  // 兼容5列与6列
                 {
-                    string name = parts[1];  // 第1列是Name（跳过第0列PacketID）
+                    int offset = parts.Length >= 6 ? 1 : 0;
+                    string name = parts[offset];
                     
-                    float finalScoreCandidateScores = float.Parse(parts[5]);  // 第5列是Final
+                    float finalScoreCandidateScores = float.Parse(parts[offset + 4]);
                     Slider progressBar = progressBars[index];
                     progressBar.value = finalScoreCandidateScores;
 
@@ -433,7 +435,7 @@ public class SimpleTestManager : MonoBehaviour
                         scoreText.text = $"{name}: {finalScoreCandidateScores:F2}";
                     }
 
-                    float gestureScoreCandidateScores = float.Parse(parts[2]);  // 第2列是Gesture
+                    float gestureScoreCandidateScores = float.Parse(parts[offset + 1]);
                     Slider gesProgressBar = gesProgressBars[index];
                     gesProgressBar.value = gestureScoreCandidateScores;
 
@@ -444,7 +446,7 @@ public class SimpleTestManager : MonoBehaviour
                         scoreTextGes.text = $"{name}: {gestureScoreCandidateScores:F2}";
                     }
 
-                    float posScoreCandidateScores = float.Parse(parts[3]);  // 第3列是Pos
+                    float posScoreCandidateScores = float.Parse(parts[offset + 2]);
                     Slider posProgressBar = posProgressBars[index];
                     posProgressBar.value = posScoreCandidateScores;
 
