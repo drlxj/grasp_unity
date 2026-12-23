@@ -1,0 +1,10 @@
+# On top of environment.yml, for model/visualization/ and visualize_npz_aitviewer.py:
+#   pip install -r model/visualization/requirements.txt
+# The scripts in visualization/blender/ run in Blender's own Python instead.
+aitviewer==1.13.0
+trimesh==3.23.5
+scipy==1.13.1
+pandas==2.3.3
+pillow==11.3.0
+smplx==0.1.28
+PyQt6==6.10.2

@@ -1,0 +1,25 @@
+# The one environment for model/ (real-time backend) and learning/ (preprocess, train, evaluate).
+#
+#   conda env create -f environment.yml
+#   conda activate point-and-grasp
+#
+# On Windows this installs the CPU build of torch, enough for app.py and evaluation.
+# To train on an NVIDIA GPU, replace it afterwards with the build for your CUDA version, e.g.
+#   pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128 --force-reinstall --no-deps
+#
+# The scripts in model/visualization/ need more: see model/visualization/requirements.txt.
+name: point-and-grasp
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.9
+  - pip
+  - pip:
+    - torch==2.8.0
+    - numpy==1.26.4
+    - scikit-learn==1.6.1
+    - matplotlib==3.9.4
+    - tomlkit==0.15.2
+    - tqdm==4.70.0
+    - wandb==0.26.1
