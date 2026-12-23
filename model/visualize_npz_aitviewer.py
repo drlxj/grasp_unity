@@ -2,7 +2,7 @@
 """
 Visualize one NPZ (skeleton hand + object point cloud) with aitviewer.
 Usage: python visualize_npz_aitviewer.py [path_to.npz]
-  Default: first features_ir_*_oor_*_*.npz under ../dataset/preprocessed_dataset/
+  Default: first features_ir_*_oor_*_*.npz under <repo>/dataset/preprocessed_dataset_paper/
 """
 from pathlib import Path
 import sys
@@ -14,7 +14,7 @@ from aitviewer.viewer import Viewer
 
 
 def find_default_npz():
-    base = Path("../dataset/preprocessed_dataset")
+    base = Path(__file__).resolve().parents[1] / "dataset" / "preprocessed_dataset_paper"
     if not base.exists():
         return None
     for p in sorted(base.rglob("features_ir_*_oor_*_*.npz")):

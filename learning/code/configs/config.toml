@@ -1,9 +1,10 @@
 # Unified configuration for Point & Grasp training and evaluation.
 # Switch between evaluation protocols via `--split <name>` (e.g. within_subject, cross_subject, cross_object).
 
+# Relative paths are relative to learning/code/.
 [paths]
 EXP_ROOT = "./experiments"
-ORG_DATA_PATH = "E:/PythonCodes/grasp_unity/dataset/preprocessed_dataset_paper"
+ORG_DATA_PATH = "../../dataset/preprocessed_dataset_paper"
 GRAB_PATH = ""
 
 [wandb]

@@ -15,7 +15,6 @@ __pycache__
 
 results/
 /data/
-python/files/
 
 # trained models: only the one app.py loads is tracked
 /checkpoints/*
@@ -36,5 +35,5 @@ DistanceGrasp/*.sln
 user_study_data/
 collected_data/
 ORG_dataset
-model/files
+model/files/**/*.npz
 dataset

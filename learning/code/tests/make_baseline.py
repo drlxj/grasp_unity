@@ -2,7 +2,7 @@
 
 Run from code/:
     python tests/make_baseline.py -c configs/config.toml -o tests/baseline
-    python tests/make_baseline.py -c configs/config.toml --data-path E:/PythonCodes/grasp_unity/dataset/preprocessed_dataset -o /tmp/check
+    python tests/make_baseline.py -c configs/config.toml --data-path ../../dataset/preprocessed_dataset -o /tmp/check
 
 Everything runs on the CPU with a fixed seed, so two runs give identical files
 (check with tests/compare_baseline.py). Three parts:

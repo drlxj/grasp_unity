@@ -11,6 +11,8 @@ from typing import Dict, List, Union
 
 import tomlkit
 
+CODE_DIR = Path(__file__).resolve().parents[2]
+
 
 @dataclass
 class ExperimentConfig:
@@ -59,6 +61,11 @@ class ExperimentConfig:
             self.split[k] = self.split.get(k, [])
 
 
+def resolve_path(value: str):
+    """A path of config.toml: a relative one is relative to learning/code/, wherever the script is run from."""
+    return CODE_DIR / value if value else Path(value)
+
+
 def split_epoch(value: str):
     """'<name or path>:<epoch>' -> (name or path, epoch); no ':<number>' suffix -> (value, None).
 
@@ -85,9 +92,9 @@ def init_experiment(args, train=True):
     split_cfg = dict(splits[args.split])
     datasets = split_cfg.pop("datasets", ["org"])
 
-    exp_root = Path(paths_cfg.get("EXP_ROOT", "./experiments"))
-    org_data_path = Path(paths_cfg.get("ORG_DATA_PATH", ""))
-    grab_path = Path(paths_cfg.get("GRAB_PATH", ""))
+    exp_root = resolve_path(paths_cfg.get("EXP_ROOT", "./experiments"))
+    org_data_path = resolve_path(paths_cfg.get("ORG_DATA_PATH", ""))
+    grab_path = resolve_path(paths_cfg.get("GRAB_PATH", ""))
 
     # Determine experiment type
     checkpoint_path, epoch = None, 0
