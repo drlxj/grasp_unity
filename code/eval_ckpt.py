@@ -1,26 +1,24 @@
-"""Evaluate a trained checkpoint on the validation split of a scenario (no training step)."""
+"""Evaluate a trained checkpoint on the validation split of a protocol (no training step)."""
 import argparse
 import json
 from pathlib import Path
 
 import torch
-
 from matplotlib import pyplot as plt
 
-from popup.core.evaluation import evaluate
-from popup.core.losses import GraspLoss
-from popup.data.dataset import build_dataset
-from popup.utils.exp import init_experiment
+from point_and_grasp.core.config import init_experiment
+from point_and_grasp.core.evaluation import evaluate
+from point_and_grasp.data.dataset import build_dataset
 
 
 def main(cfg, variant, output):
     torch.backends.cudnn.enabled = True
-    torch.multiprocessing.set_sharing_strategy('file_system')
+    torch.multiprocessing.set_sharing_strategy("file_system")
 
     if variant == "single":
-        from popup.models.object_popup_single_branch import InferenceNet
+        from point_and_grasp.models.single_branch import InferenceNet
     else:
-        from popup.models.object_popup import InferenceNet
+        from point_and_grasp.models.dual_branch import InferenceNet
 
     # validation split only, built exactly as in train.py
     val_dataset = build_dataset(cfg, "val")
@@ -30,12 +28,12 @@ def main(cfg, variant, output):
     print(f"Val data length: {len(val_dataset)}")
 
     network = InferenceNet()
-    # the provided epoch_0119.tar keep the learning rate as a tomlkit object, which weights_only=True refuses
+    # provided epoch_0119.tar checkpoints keep the learning rate as a tomlkit object, which weights_only=True refuses
     checkpoint = torch.load(cfg.checkpoint_path, map_location="cpu", weights_only=False)
     network.load_state_dict(checkpoint["model_state_dict"])  # strict: fails if variant does not match
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    val_log, figures = evaluate(network.to(device), val_dataloader, device, GraspLoss(cfg.loss_weights))
+    val_log, figures = evaluate(network.to(device), val_dataloader, device, cfg.loss_weights)
     val_log["epoch"] = checkpoint["epoch"]
 
     figures_folder = cfg.exp_folder / "visualization" / "calibration"
@@ -55,12 +53,17 @@ def main(cfg, variant, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser("Evaluate a checkpoint")
-    parser.add_argument("scenario", type=Path)
     parser.add_argument("checkpoint", type=str, help="Path to epoch_XXXX.tar")
+    parser.add_argument(
+        "--split",
+        type=str,
+        default="within_subject",
+        help="Split section in config.toml (e.g. within_subject, cross_subject, cross_object).",
+    )
     parser.add_argument("--variant", choices=["dual", "single"], required=True,
                         help="Model architecture the checkpoint was trained with.")
-    parser.add_argument("-c", "--project-config", type=Path, default="configs/hands.toml")
-    parser.add_argument("-b", "--batch-size", type=int, default=64)
+    parser.add_argument("-c", "--config", type=Path, default=Path("configs/config.toml"))
+    parser.add_argument("-b", "--batch-size", type=int)
     parser.add_argument("-w", "--workers", type=int)
     parser.add_argument("-o", "--output", type=str, help="Optional json file to write all metrics to.")
 

@@ -1,6 +1,5 @@
 """
-Builds the experiment config from a project config (where the data and the
-experiments live) and a scenario (what to train on and how).
+Builds the experiment config from configs/config.toml and CLI arguments.
 """
 import logging
 import re
@@ -23,39 +22,40 @@ class ExperimentConfig:
     exp_time: str = field(init=False)
 
     # DATASET
-    datasets: List = field(default_factory=lambda: ["grab", "hog"])
+    datasets: List = field(default_factory=lambda: ["org"])
+    org_data_path: Path = None
     grab_path: Path = None
-    hog_path: Path = None
-    workers: int = 0  # the datasets are held in memory, so worker processes only add start-up time
+    workers: int = 0  # datasets are held in memory, so worker processes only add start-up overhead
 
     # checkpoint to resume training from, or to evaluate
     epoch: int = 0
     checkpoint_path: Path = None
 
     # DATA SPLIT
+    split_name: str = "within_subject"
     split: Dict = field(default_factory=dict)
 
     # TRAINING
-    batch_size: int = 12
-    epochs: int = 100
-    lr: float = 1e-5
+    batch_size: int = 64
+    epochs: int = 120
+    lr: float = 1e-3
     weight_decay: float = 1e-4
-    lr_scheduler: str = ""
-    lr_scheduler_params: Dict = field(default_factory=dict)
+    lr_step_size: int = 10
+    lr_gamma: float = 0.5
 
     # LOSS
-    loss_weights: Dict = None
+    loss_weights: Dict = field(default_factory=lambda: {"obj_logit": 1.0, "regular": 0.001})
 
     def __post_init__(self):
         self.exp_folder = self.exp_root / self.exp_name
         self.checkpoints_folder = self.exp_folder / "checkpoints"
         self.exp_time = datetime.now().strftime("%Y-%m-%d-%H-%M-%S")
 
-        # the scenario lists subjects by number; the data folders are named s1, s2, ...
+        # the config lists subjects by number; the data folders are named s1, s2, ...
         self.split = dict(self.split)
-        for k in ["train_grab_subjects", "val_grab_subjects", "train_hog_subjects", "val_hog_subjects"]:
+        for k in ["train_grab_subjects", "val_grab_subjects", "train_org_subjects", "val_org_subjects"]:
             self.split[k] = [f"s{s}" for s in self.split.get(k, [])]
-        for k in ["train_grab_objects", "val_grab_objects", "train_hog_objects", "val_hog_objects"]:
+        for k in ["train_grab_objects", "val_grab_objects", "train_org_objects", "val_org_objects"]:
             self.split[k] = self.split.get(k, [])
 
 
@@ -71,21 +71,29 @@ def split_epoch(value: str):
 
 
 def init_experiment(args, train=True):
-    # Load directories from the project config
     # unwrap: plain python values, so no tomlkit object ends up in a checkpoint
-    project_config = tomlkit.parse(args.project_config.read_text()).unwrap()
-    EXP_ROOT = Path(project_config.get("EXP_ROOT", "./experiments"))
-    GRAB_PATH = Path(project_config.get("GRAB_PATH", ""))
-    HOG_PATH = Path(project_config.get("HOG_PATH", ""))
+    raw_cfg = tomlkit.parse(Path(args.config).read_text()).unwrap()
+    paths_cfg = raw_cfg.get("paths", {})
+    wandb_cfg = raw_cfg.get("wandb", {})
+    train_cfg = raw_cfg.get("training", {})
+    loss_weights = raw_cfg.get("loss_weights", {"obj_logit": 1.0, "regular": 0.001})
+    splits = raw_cfg.get("splits", {})
 
-    # Load training scenario
-    scenario = tomlkit.parse(args.scenario.read_text()).unwrap()
+    if args.split not in splits:
+        available = ", ".join(sorted(splits))
+        raise ValueError(f"Unknown split '{args.split}'. Available splits: {available}")
+    split_cfg = dict(splits[args.split])
+    datasets = split_cfg.pop("datasets", ["org"])
+
+    exp_root = Path(paths_cfg.get("EXP_ROOT", "./experiments"))
+    org_data_path = Path(paths_cfg.get("ORG_DATA_PATH", ""))
+    grab_path = Path(paths_cfg.get("GRAB_PATH", ""))
 
     # Determine experiment type
     checkpoint_path, epoch = None, 0
     if args.experiment_prefix is not None:
         exp_prefix, epoch = split_epoch(args.experiment_prefix)
-        exp_name = get_experiment_by_prefix(EXP_ROOT, exp_prefix)
+        exp_name = get_experiment_by_prefix(exp_root, exp_prefix)
         if epoch is None:
             if exp_name is not None:
                 # the experiment exists, resume from its latest checkpoint
@@ -98,38 +106,38 @@ def init_experiment(args, train=True):
         # start new experiment from existing checkpoint
         checkpoint_path, epoch = split_epoch(args.resume_checkpoint)
         epoch = 0 if epoch is None else epoch
-        exp_name = f"{get_next_experiment_number(EXP_ROOT):04d}_{args.exp_name}"
+        exp_name = f"{get_next_experiment_number(exp_root):04d}_{args.exp_name}"
     else:
         raise NotImplementedError("Can't start experiment with the given config.")
 
+    epochs_override = getattr(args, "epochs", None)
     exp_config = ExperimentConfig(
         # EXPERIMENT
-        exp_root=EXP_ROOT,
+        exp_root=exp_root,
         exp_name=exp_name,
         checkpoint_path=checkpoint_path,
         # DATASET
-        grab_path=GRAB_PATH,
-        hog_path=HOG_PATH,
-        workers=args.workers if args.workers is not None else scenario.get("workers", 0),
-        datasets=scenario.get("datasets", ["grab", "hog"]),
-        split=scenario.get("split", {}),
+        org_data_path=org_data_path,
+        grab_path=grab_path,
+        workers=args.workers if args.workers is not None else 0,
+        datasets=datasets,
+        split_name=args.split,
+        split=split_cfg,
         # TRAINING
         epoch=epoch,
-        epochs=scenario.get("epochs", 100),
-        batch_size=args.batch_size if args.batch_size is not None else scenario.get("batch_size", 12),
-        lr=args.lr if train and args.lr is not None else scenario.get("lr", 1e-5),
-        weight_decay=scenario.get("weight_decay", 1e-4),
-        lr_scheduler=scenario.get("lr_scheduler", ""),
-        lr_scheduler_params=scenario.get("lr_scheduler_params", dict()),
+        epochs=epochs_override if epochs_override is not None else train_cfg.get("epochs", 120),
+        batch_size=args.batch_size if args.batch_size is not None else train_cfg.get("batch_size", 64),
+        lr=args.lr if train and args.lr is not None else train_cfg.get("lr", 1e-3),
+        weight_decay=train_cfg.get("weight_decay", 1e-4),
+        lr_step_size=train_cfg.get("lr_step_size", 10),
+        lr_gamma=train_cfg.get("lr_gamma", 0.5),
         # LOSS
-        loss_weights=scenario.get("loss_weights", None),
+        loss_weights=loss_weights,
     )
 
     # get checkpoint path for resume
     if args.experiment_prefix is not None and epoch != 0:
         exp_config.checkpoint_path = get_checkpoint_path(exp_config.checkpoints_folder, exp_config.epoch)
-
-        # Folder with experiment is there, but there are no checkpoints
         if exp_config.checkpoint_path is None:
             exp_config.epoch = 0
 
@@ -140,27 +148,36 @@ def init_experiment(args, train=True):
     # set up logging; force, since a logging.info call above may already have sent it to stderr
     exp_config.exp_folder.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
-        filename=str(exp_config.exp_folder / "log"), level=logging.INFO, filemode='a+',
-        format='%(asctime)s %(levelname)s:%(message)s', datefmt='%Y-%m-%d %H:%M:%S', force=True
+        filename=str(exp_config.exp_folder / "log"),
+        level=logging.INFO,
+        filemode="a+",
+        format="%(asctime)s %(levelname)s:%(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        force=True,
     )
 
     if train and not args.no_wandb:
-        init_wandb(exp_config, project_config.get("WANDB_PROJECT"), project_config.get("WANDB_ENTITY"))
+        init_wandb(exp_config, wandb_cfg.get("project"), wandb_cfg.get("entity"))
 
     return exp_config
 
 
 def init_wandb(exp_config, project, entity):
-    """Starts the wandb run, trying the "fork" start method first and then "thread"."""
+    """Starts the wandb run (tries thread first on Windows, fork then thread elsewhere)."""
+    import sys
     import wandb
 
-    for _try, init_method in enumerate(["fork", "thread"]):
+    methods = ["thread"] if sys.platform == "win32" else ["fork", "thread"]
+    for _try, init_method in enumerate(methods):
         try:
             logging.info(f"Trying to initialize WANDB try {_try}")
             wandb.init(
-                project=project, entity=entity, name=exp_config.exp_name,
-                dir=str(exp_config.exp_folder), resume=True,
-                settings=wandb.Settings(start_method=init_method)
+                project=project,
+                entity=entity or None,
+                name=exp_config.exp_name,
+                dir=str(exp_config.exp_folder),
+                resume="allow",
+                settings=wandb.Settings(start_method=init_method),
             )
             logging.info("Initialized WANDB")
             return
@@ -175,11 +192,10 @@ def get_experiment_by_prefix(exp_root: Union[Path, str], prefix: str):
     exps = list(exp_root.glob(f"{prefix}*"))
     if len(exps) == 1:
         return exps[0].name
-    else:
-        if len(exps) == 0:
-            logging.info(f"No experiments found for prefix {prefix}")
-        else:
-            raise RuntimeError(f"Found {len(exps)} experiments for prefix {prefix}")
+    if len(exps) == 0:
+        logging.info(f"No experiments found for prefix {prefix}")
+        return None
+    raise RuntimeError(f"Found {len(exps)} experiments for prefix {prefix}")
 
 
 def get_checkpoint_path(checkpoints_folder: Path, epoch: int):
@@ -192,7 +208,6 @@ def get_checkpoint_path(checkpoints_folder: Path, epoch: int):
             checkpoint_path = None
     else:
         checkpoint_path = checkpoints_folder / f"epoch_{epoch:04d}.tar"
-
         if not checkpoint_path.is_file():
             logging.info(f"No checkpoint for {checkpoints_folder}, epoch = {epoch}")
             checkpoint_path = None
@@ -203,11 +218,7 @@ def get_checkpoint_path(checkpoints_folder: Path, epoch: int):
 def get_next_experiment_number(exp_root: Union[Path, str]):
     # naming pattern: {number:04d}_{name:s}
     exp_root = Path(exp_root)
-    # only numbered folders count; "????_*" alone would also match e.g. full_dual_within
     exps = sorted(p for p in exp_root.glob("????_*") if p.name[:4].isdigit())
     if len(exps) == 0:
-        exp_number = 0
-    else:
-        exp_number = int(exps[-1].name[:4]) + 1
-
-    return exp_number
+        return 0
+    return int(exps[-1].name[:4]) + 1

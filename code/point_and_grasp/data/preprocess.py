@@ -1,23 +1,23 @@
 """
-The Unity data collection (all_trials.json per capture) to one npz per hand-object pair.
+Preprocess the raw ORG_dataset (Unity captures) into the paper's training dataset.
 
-Moved from grasp_unity/model (preprocess_all_dataset.py with the parts of dataset_utils.py
-it used). Layout of the input:
-
+Input layout:
     <raw_root>/<user>/<object>/**/all_trials.json
 
-Each all_trials.json holds 6 hand-object pairs per trial: the target object and the 5
-objects shown in its place. Output, one npz per pair:
-
-    <out_root>/<user>/<target>_<json_idx>/t_<trial_idx>/features_ir_<ir>_oor_<oor>_<object>.npz
-    <out_root>/not_sure/features_not_sure_<object>.npz      (label 2, never read by training)
-
-The object point clouds and the BPS basis come from assets/unity_objects.npz, built from
-grasp_unity/model/files/{obj.npz, obj_hog.npz, bps_new.npz}: obj.npz is looked up first,
-obj_hog.npz holds the 20 objects obj.npz has not. Only each object's 1024-point cloud is
-kept, which is all preprocessing reads.
+Each all_trials.json holds 6 hand-object pairs per trial (the target object and the 5
+candidate objects shown in its place). For every valid pair (ir != 2 and oor != 2):
+  1. Convert Unity's left-handed coordinates into a right-handed frame, pose the object
+     point cloud from assets/unity_objects.npz, and encode its 4096-D BPS descriptor.
+  2. Transform every hand array into the object's local frame (O^T h, without subtracting
+     object translation) and tag the file with hand_frame = "object".
+  3. Write one npz per pair:
+         <out_root>/<user>/<target>_<json_idx>/t_<trial_idx>/features_ir_<ir>_oor_<oor>_<object>.npz
+  4. Duplicate every positive (ir == 1 and oor == 1) via hard links (falling back to copy)
+     so each positive appears `copies` times (default 3: original + _dup1 + _dup2).
 """
 import json
+import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -42,15 +42,13 @@ class UnityObjects:
 
     def get_pcl(self, name):
         if name not in self.pcl:
-            raise KeyError(f"Object '{name}' is not in {ASSETS.name}. Known objects: {', '.join(sorted(self.pcl))}")
+            raise KeyError(
+                f"Object '{name}' is not in {ASSETS.name}. Known objects: {', '.join(sorted(self.pcl))}"
+            )
         return self.pcl[name]
 
     def encode_bps(self, pcl):
-        """
-        BPS 'dists' of one point cloud (P, 3): per basis point, the distance to its nearest
-        point, (4096,). What bps_torch(custom_basis=...).encode(pcl)["dists"] gives,
-        without its chamfer_distance / pytorch3d dependencies.
-        """
+        """BPS 'dists' of one point cloud (P, 3): distance from each basis point to its nearest point, (4096,)."""
         pcl = pcl.to(torch.float32)
         d2 = ((self.bps_basis[:, None, :] - pcl[None, :, :]) ** 2).sum(-1)  # (4096, P)
         nearest = pcl[d2.argmin(dim=1)]
@@ -93,8 +91,26 @@ def rotation_matrix_to_6d(R):
     return R[..., :3, :2].reshape(*R.shape[:-2], 6)
 
 
+def to_object_frame(arrays):
+    """Rotate every hand array in `arrays` into the object's local frame (p -> O^T p)."""
+    out = dict(arrays)
+    O = np.asarray(out["object_orientation"], dtype=np.float32)
+    rows = lambda a: (np.asarray(a, dtype=np.float32) @ O).astype(np.float32)
+
+    out["subject_joints_pos_rel2wrist"] = rows(out["subject_joints_pos_rel2wrist"])
+    in_reach = out["in_reach_subject_joints_pos_rel2wrist"]
+    if in_reach is not None and getattr(in_reach, "dtype", None) != object:
+        out["in_reach_subject_joints_pos_rel2wrist"] = rows(in_reach)
+
+    # 6D joint rotations: first two columns of each joint's 3x3 matrix, stored row by row (3, 2)
+    rot6 = np.asarray(out["subject_joints_rot"]).reshape(-1, 3, 2)
+    out["subject_joints_rot"] = np.einsum("ji,njk->nik", O, rot6).reshape(-1, 6).astype(np.float32)
+    out["hand_frame"] = np.array("object")
+    return out
+
+
 def process_trial(trial, objects):
-    """One hand-object pair (a dict of all_trials.json) to the arrays of its npz."""
+    """One hand-object pair (a dict of all_trials.json) to the arrays of its npz (in object frame)."""
     ir, oor = trial["irLabel"], trial["oorLabel"]
     is_labeled, is_in_reach = trial["isLabeledFrame"], trial["isInReachFrame"]
 
@@ -116,13 +132,13 @@ def process_trial(trial, objects):
     hand_rot_6d = rotation_matrix_to_6d(unity_quat_to_matrix(joint_rot_world[is_labeled, :].squeeze(0)))
 
     in_reach_hand = None
-    if ir == 1 and oor == 1:  # positives: the hand once the object is within reach, and the object about that wrist
+    if ir == 1 and oor == 1:
         root_reach = joint_pos_world[is_in_reach, 0:1].squeeze(0)
         leaf_reach = joint_pos_world[is_in_reach, 1:].squeeze(0)
         in_reach_hand = hand_pointcloud(leaf_reach, root_reach).numpy()
         obj_trans = unity_to_python((obj_pos_world[is_in_reach] - root_reach).float())
 
-    return dict(
+    arrays = dict(
         object_name=trial["objectName"],
         object_orientation=obj_rot.squeeze().numpy(),
         object_pointcloud=obj_pcl[0].numpy(),
@@ -134,45 +150,69 @@ def process_trial(trial, objects):
         ir_label=ir,
         oor_label=oor,
     )
+    return to_object_frame(arrays)
+
+
+def link_or_copy(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
 
 
 def save_path(out_root, user, target, json_idx, trial_idx, ir, oor, object_name):
-    """
-    The session folder is named after its target object; the file after the object of
-    this pair, which is what the training code filters objects by.
-    """
-    if ir == 2 or oor == 2:
-        return Path(out_root) / "not_sure" / f"features_not_sure_{object_name}.npz"
-    return Path(out_root) / user / f"{target}_{json_idx}" / f"t_{trial_idx}" / f"features_ir_{ir}_oor_{oor}_{object_name}.npz"
+    return (
+        Path(out_root)
+        / user
+        / f"{target}_{json_idx}"
+        / f"t_{trial_idx}"
+        / f"features_ir_{ir}_oor_{oor}_{object_name}.npz"
+    )
 
 
-def preprocess_unity(raw_root, out_root, target_only=False):
-    """Every all_trials.json under raw_root to npz files under out_root. --target-only keeps the target pair only."""
-    raw_root, out_root = Path(raw_root), Path(out_root)
+def preprocess_dataset(raw_root, out_root, copies=3):
+    """Preprocess every all_trials.json under `raw_root` into `out_root`."""
+    raw_root, out_root = Path(raw_root).resolve(), Path(out_root).resolve()
     if not raw_root.is_dir():
         raise SystemExit(f"Not found: {raw_root}")
+    if out_root.exists() and any(out_root.iterdir()):
+        raise SystemExit(f"{out_root} is not empty; remove it or pick another output folder")
+
     objects = UnityObjects()
     out_root.mkdir(parents=True, exist_ok=True)
 
-    total = skipped = 0
+    total = n_pos = n_dup = skipped = 0
     for user_dir in sorted(d for d in raw_root.iterdir() if d.is_dir()):
         for obj_dir in sorted(d for d in user_dir.iterdir() if d.is_dir()):
             for json_idx, json_file in enumerate(sorted(obj_dir.glob("**/all_trials.json"))):
                 with open(json_file, "r") as f:
                     trials = json.load(f)
                 for trial in trials:
-                    if target_only and trial["objectName"] != trial["targetObjectName"]:
-                        continue
                     ir, oor, trial_idx = trial["irLabel"], trial["oorLabel"], trial["trialIndex"]
+                    if ir == 2 or oor == 2:
+                        continue  # not_sure samples are excluded from training/evaluation
                     try:
                         arrays = process_trial(trial, objects)
                     except Exception as e:
                         print(f"Skip {user_dir.name}/{obj_dir.name} t_{trial_idx}: {e}")
                         skipped += 1
                         continue
-                    path = save_path(out_root, user_dir.name, obj_dir.name, json_idx, trial_idx, ir, oor, trial["objectName"])
+
+                    path = save_path(
+                        out_root, user_dir.name, obj_dir.name, json_idx, trial_idx, ir, oor, trial["objectName"]
+                    )
                     path.parent.mkdir(parents=True, exist_ok=True)
                     np.savez(path, **arrays)
                     total += 1
-        print(f"{user_dir.name}: {total} npz so far")
-    print(f"Saved {total} npz under {out_root}" + (f", skipped {skipped}" if skipped else ""))
+
+                    if ir == 1 and oor == 1:
+                        n_pos += 1
+                        for k in range(1, copies):
+                            link_or_copy(path, path.with_name(f"{path.stem}_dup{k}.npz"))
+                            n_dup += 1
+        print(f"{user_dir.name}: {total} npz (+ {n_dup} positive copies) so far")
+
+    print(
+        f"Saved {total} npz ({n_pos} positives + {n_dup} copies) under {out_root}"
+        + (f", skipped {skipped}" if skipped else "")
+    )

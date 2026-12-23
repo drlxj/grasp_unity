@@ -7,10 +7,10 @@
             "request": "launch",
             "program": "${workspaceFolder}/eval_ckpt.py",
             "args": [
-                "scenarios/g_grab_unity_server_0601.toml",
                 "../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar",
+                "--split", "within_subject",
                 "--variant", "dual",
-                "-c", "configs/hands_local.toml",
+                "-c", "configs/config.toml",
                 "-b", "4",
                 "-w", "0"
             ],
@@ -26,13 +26,14 @@
             "request": "launch",
             "program": "${workspaceFolder}/train.py",
             "args": [
-                "scenarios/debug_local.toml",
+                "--split", "within_subject",
+                "--variant", "dual",
+                "-c", "configs/config.toml",
                 "-b", "4",
                 "-w", "0",
+                "--epochs", "1",
                 "-nowb",
-                "-ep", "debug_train",
-                "-c", "configs/hands_local.toml",
-                "--variant", "dual"
+                "-ep", "debug_train"
             ],
             "cwd": "${workspaceFolder}",
             "python": "D:/LinuxVirtual/envs/grasping/python.exe",

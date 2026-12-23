@@ -9,14 +9,15 @@ import torch
 import tqdm
 
 from . import metrics, plots
+from .losses import compute_loss
 
 
 @torch.no_grad()
-def run_inference(model, loader, device, loss_fn=None):
+def run_inference(model, loader, device, loss_weights=None, pos_weight=1.5):
     """Probabilities for every sample in `loader`, in loader order.
 
     Returns a dict with 1-D CPU tensors "probs" and "labels", the lists "objects" and
-    "trial_ids", and "losses": loss_fn's terms averaged over batches (empty without loss_fn).
+    "trial_ids", and "losses": loss terms averaged over batches (empty without loss_weights).
     """
     model.eval()
     probs, labels, objects, trial_ids = [], [], [], []
@@ -29,8 +30,8 @@ def run_inference(model, loader, device, loss_fn=None):
         batch_probs = torch.sigmoid(batch_logits)
         batch_labels = batch["label"].to(device)
 
-        if loss_fn is not None:
-            _, batch_losses = loss_fn(model, batch_logits, batch_labels)
+        if loss_weights is not None:
+            _, batch_losses = compute_loss(model, batch_logits, batch_labels, loss_weights, pos_weight=pos_weight)
             bar.set_description("Loss: {:.3f}".format(batch_losses["total"]))
             for k, v in batch_losses.items():
                 losses[k] += v
@@ -49,7 +50,7 @@ def run_inference(model, loader, device, loss_fn=None):
     }
 
 
-def evaluate(model, loader, device, loss_fn=None):
+def evaluate(model, loader, device, loss_weights=None, pos_weight=1.5):
     """All validation numbers and figures for `model` on `loader`.
 
     Returns (log, figures):
@@ -57,7 +58,7 @@ def evaluate(model, loader, device, loss_fn=None):
       figures  {"ece_histogram", "threshold_plot", "per_object_metrics"}: matplotlib figures
                the caller has to close
     """
-    out = run_inference(model, loader, device, loss_fn)
+    out = run_inference(model, loader, device, loss_weights=loss_weights, pos_weight=pos_weight)
     probs, labels = out["probs"], out["labels"]
 
     log = {f"VAL_{k}": v for k, v in out["losses"].items()}
