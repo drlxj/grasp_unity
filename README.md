@@ -1,7 +1,20 @@
 # Point & Grasp: Flexible Selection of Out-of-Reach Objects Through Probabilistic Cue Integration
 
-<!-- TODO: what the project is, a teaser figure, and links to the paper and video. -->
-> **Introduction, teaser figure and paper link: TBD**
+[Paper](https://doi.org/10.1145/3772318.3790836) (CHI 2026)
+
+![Point&Grasp combines pointing direction and grasping gesture to select an object](docs/teaser.png)
+
+Point&Grasp is a technique for selecting out-of-reach objects in virtual reality with one hand: you point
+towards an object and shape your hand as if to grasp it. Pointing alone is ambiguous when objects are close
+together, and a grasp alone is ambiguous when they have similar shapes, so Point&Grasp combines the two.
+
+For every object in the scene, it estimates how well the pointing direction fits (a Gaussian around the object)
+and how well the hand gesture fits (a neural network that takes the hand pose and the object's shape). Bayes' rule
+combines both into one probability per object, and the most probable object is selected.
+
+This repository contains the VR scenes, the code of the gesture model, and a trained checkpoint. The model is
+trained on our Out-of-Reach Grasping (ORG) dataset: 10,260 gesture-object pairs from 19 participants and
+30 objects, each labelled by whether the gesture fits the object.
 
 ## Project structure
 
@@ -149,3 +162,14 @@ To train on this data, see [learning/README.md](learning/README.md#3-preprocess)
 - [learning/README.md](learning/README.md): the gesture model, its data, training and results
 - [docs/user_study_scripts.md](docs/user_study_scripts.md): the scripts of the user study
 - [docs/data_collection_scripts.md](docs/data_collection_scripts.md): the scripts of the data collection
+
+## Citation
+
+@inproceedings{luo2026pointgrasp,
+  title     = {Point \& Grasp: Flexible Selection of Out-of-Reach Objects Through Probabilistic Cue Integration},
+  author    = {Luo, Xuejing and Moon, Hee-Seung and Holz, Christian and Oulasvirta, Antti},
+  booktitle = {Proceedings of the 2026 CHI Conference on Human Factors in Computing Systems (CHI '26)},
+  year      = {2026},
+  publisher = {ACM},
+  doi       = {10.1145/3772318.3790836}
+}
