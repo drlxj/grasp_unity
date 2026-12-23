@@ -1,4 +1,4 @@
-# DistanceGrasp Module Documentation
+# User study scripts
 
 This module contains scripts for managing object interaction, gesture recognition, and data collection in a Unity-based application. Below is an overview of the functionality of each script:
 
@@ -15,7 +15,7 @@ Manages the overall testing process, including trial progression, gesture loggin
   - Displays countdown timers and progress bars for gesture scores.
   - Highlights target objects for better user guidance.
 - **Data Logging**:
-  - Writes collected data (e.g., object states, gestures) to CSV files for analysis.
+  - Hands the results of every trial to `UserStudyDataRecorder.cs`, which writes them as JSON to `user_study_data/`.
 
 ---
 

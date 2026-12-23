@@ -6,26 +6,27 @@ Given a 3D hand pose (21 joints relative to the wrist, 63-D) and a candidate obj
 
 ---
 
-## 1. Environment Setup
+## 1. Set up
 
-Create and activate the conda environment from `code/environment.yml`:
+From the root of the repository:
 
 ```bash
-conda env create -f code/environment.yml
-conda activate grasp-classifier
+conda env create -f environment.yml
+conda activate point-and-grasp
 ```
 
-*(For GPU training with a specific CUDA version, install the matching PyTorch build from [pytorch.org](https://pytorch.org/get-started/locally/) after creating the environment.)*
+On Windows this installs the CPU build of PyTorch. For training on a GPU, see the comments in
+[environment.yml](../environment.yml).
 
 ---
 
-## 2. Dataset Download
+## 2. Download the dataset
 
-1. Download **ORG_dataset** from: **[Download Link TBD]** *(or run the download command TBD)*.
-2. Extract it so that raw captures follow this layout:
+1. Download **ORG_dataset**: **[link TBD]**
+2. Extract it into `dataset/` at the root of the repository:
 
 ```text
-<data_root>/
+dataset/
 └── ORG_dataset/
     ├── s1/
     │   ├── alarmclock/
@@ -35,35 +36,34 @@ conda activate grasp-classifier
     └── ... (s1–s15, s17–s20)
 ```
 
-> **Optional (GRAB baseline)**: To run the `grab_within_subject` or `grab_to_org` splits, register at [grab.is.tue.mpg.de](https://grab.is.tue.mpg.de) to obtain GRAB-derived data and set `GRAB_PATH` in `code/configs/config.toml`.
+> **Optional (GRAB baseline)**: the `grab_within_subject` and `grab_to_org` splits also need data derived from GRAB. Register at [grab.is.tue.mpg.de](https://grab.is.tue.mpg.de) and set `GRAB_PATH` in `code/configs/config.toml`.
 
 ---
 
-## 3. Data Preprocessing
-
-From `code/`, run the single preprocessing pipeline on the `<data_root>` containing `ORG_dataset/`:
+## 3. Preprocess
 
 ```bash
-cd code
-python preprocess_data.py <data_root>
+cd learning/code
+python preprocess_data.py
 ```
 
-This converts all 6 hand-object pairs per trial into object-frame `.npz` files with 3× hard-linked positive samples, writing the preprocessed dataset to `<data_root>/preprocessed_dataset/` (override with `--out <path>` if needed).
+This writes `dataset/preprocessed_dataset_paper/`, which training and evaluation read by default. All 6 hand-object pairs of a trial become `.npz` files in the object's frame, and every positive sample is stored 3 times (as hard links).
 
-Then point `ORG_DATA_PATH` in `code/configs/config.toml` to that **preprocessed** folder (used by `train.py` and `eval_ckpt.py`):
+**Dataset in another place?** Run `python preprocess_data.py <folder containing ORG_dataset>`, then set `ORG_DATA_PATH` in `configs/config.toml` to the output folder.
 
-```toml
-[paths]
-EXP_ROOT = "./experiments"
-ORG_DATA_PATH = "/path/to/<data_root>/preprocessed_dataset"
-GRAB_PATH = ""  # optional, only needed for GRAB baseline splits
+**Your own recordings** from the Unity scene `DataCollection`:
+
+```bash
+python preprocess_data.py --raw ../../collected_data --out ../../dataset/preprocessed_collected_data
 ```
+
+Then set `ORG_DATA_PATH` to `"../../dataset/preprocessed_collected_data"`, and list your subject numbers in the split you use in `configs/config.toml`.
 
 ---
 
-## 4. Training & Evaluation
+## 4. Train and evaluate
 
-All commands below are run from the `code/` directory.
+Run all commands below from `learning/code/`.
 
 ### Train a model
 
@@ -86,21 +86,23 @@ python eval_ckpt.py ../../checkpoints/0026_dual_branch_within_subject/epoch_0119
     -o ../my_results/dual_within.json
 ```
 
-Evaluation prints Accuracy, Precision, Recall, F1, ECE, AUC-ROC, and Trial Top-1/Top-3 accuracy, writes all metrics to the JSON file, and saves `ece_histogram.png`, `threshold_plot.png`, and `per_object_metrics.png` under `code/experiments/`.
+Evaluation prints Accuracy, Precision, Recall, F1, ECE, AUC-ROC, and Trial Top-1/Top-3 accuracy, writes all metrics to the JSON file, and saves `ece_histogram.png`, `threshold_plot.png`, and `per_object_metrics.png` under `learning/code/experiments/`.
 
 ### Reproduce all experiments
 
 ```bash
-bash reproduce.sh eval                                  # evaluate all provided epoch_0119 checkpoints
-bash reproduce.sh eval 0026_dual_branch_cross_subject   # evaluate one experiment
+bash reproduce.sh eval                                  # evaluate every checkpoint in checkpoints/
+bash reproduce.sh eval 0026_dual_branch_within_subject  # evaluate one experiment
 bash reproduce.sh train                                 # retrain all models from scratch (120 epochs)
 ```
 
+The repository includes one checkpoint, `0026_dual_branch_within_subject`, the one the Unity backend uses. `eval` skips the experiments whose checkpoint is missing. *(Download for the other seven: TBD.)* On Windows, run the script in Git Bash.
+
 ---
 
-## 5. Expected Results
+## 5. Expected results
 
-Validation-split metrics at epoch 119 for the provided checkpoints (`checkpoints/<experiment>/epoch_0119.tar` at the repository root):
+Validation-split metrics at epoch 119. The logs of the original runs are in [reference_results/](reference_results/).
 
 | Experiment | Split | Variant | Accuracy | Precision | Recall | F1-Score | AUC-ROC | ECE |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -117,10 +119,10 @@ Validation-split metrics at epoch 119 for the provided checkpoints (`checkpoints
 
 ---
 
-## 6. Project Structure
+## 6. Code structure
 
 ```text
-code/
+learning/code/
 ├── configs/config.toml            # paths, W&B settings, hyperparameters, and all splits
 ├── preprocess_data.py             # CLI entry point: ORG_dataset -> preprocessed .npz
 ├── train.py                       # training entry point (--split, --variant, -ep)
@@ -132,4 +134,13 @@ code/
 │   ├── data/                      # dataset.py (ORG & GRAB loader), preprocess.py
 │   └── models/                    # dual_branch.py, single_branch.py
 └── tests/                         # regression baseline scripts (make_baseline.py, compare_baseline.py)
+```
+
+`tests/` checks that a code change leaves the numbers unchanged: `make_baseline.py` records them and `compare_baseline.py` compares two recordings. The recording in `tests/baseline/` was made with an older version of the preprocessed dataset, so record your own before you change the code:
+
+```bash
+python tests/make_baseline.py -o ../my_results/baseline_before
+# ... change the code ...
+python tests/make_baseline.py -o ../my_results/baseline_after
+python tests/compare_baseline.py ../my_results/baseline_before ../my_results/baseline_after
 ```

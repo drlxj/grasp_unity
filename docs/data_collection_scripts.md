@@ -1,4 +1,4 @@
-# MiniDataCollection Module Documentation
+# Data collection scripts
 
 This module contains scripts for managing data collection in a Unity-based application, focusing on object interaction and gesture recognition. Below is a brief overview of the functionality of each script:
 
@@ -53,12 +53,16 @@ Assigns random transformations (rotation and position) to objects in the scene b
 
 ---
 
-## MiniDataCollectionManager.cs
-Manages the overall data collection process, including trial progression and logging.
+## MiniDataCollectionSession.cs
+Manages the data collection: rounds, trials, labels and saving.
 
 ### Key Features:
-- **Trial Management**:
-  - Tracks user interactions with objects and logs gesture data.
-  - Handles trial progression and resets object positions.
+- **Round Management**:
+  - Records every object three times per participant, and skips the rounds already saved.
+  - Shows the target object and `neg2PosRatio` (5) other objects, one trial each.
+- **Labelling**:
+  - Reads the experimenter's labels from the keyboard (see the README at the repository root).
 - **Data Logging**:
-  - Writes collected data (e.g., object states, gestures) to CSV files for analysis.
+  - Writes one `all_trials.json` per round to `collected_data/`. The fields are those of `TrialLogger` in `DataLogger.cs`.
+
+`MiniDataCollectionManager.cs` is the earlier version of this script, fully commented out.

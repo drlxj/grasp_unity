@@ -1,4 +1,7 @@
-# Log File Documentation
+# Log File Documentation (outdated)
+
+> **Outdated.** The project no longer writes these CSV files. They were replaced in August 2025 by the JSON files
+> in `user_study_data/`, described in the README at the repository root. Kept only for reading old recordings.
 
 This document aims to help developers understand the structure and content of the log files (`GestureData`, `GraspingData`, `ObjectData`) generated in the project. These log files record data related to user grasping actions, gesture scores, and object information in a virtual reality environment.
 

@@ -36,3 +36,4 @@ The JSON file contains rotation data for each prefab in the following format:
     ]
   }
 }
+```

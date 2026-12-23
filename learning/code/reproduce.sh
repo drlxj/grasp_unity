@@ -1,7 +1,7 @@
 #!/bin/bash
 # Reproduce the 0026 within-subject / cross-subject / cross-object results.
 #
-#   bash reproduce.sh eval            # evaluate the provided epoch_0119 checkpoints (minutes)
+#   bash reproduce.sh eval            # evaluate every epoch_0119 checkpoint found in checkpoints/ (minutes)
 #   bash reproduce.sh train           # retrain all 8 models from scratch (120 epochs each)
 #   bash reproduce.sh eval 0026_dual_branch_cross_object   # only one experiment
 #
@@ -30,6 +30,7 @@ for line in $EXPERIMENTS; do
   if [ -n "$ONLY" ] && [ "$ONLY" != "$NAME" ]; then continue; fi
   echo "===== $NAME ($MODE, $SPLIT, $VARIANT)"
   if [ "$MODE" = "eval" ]; then
+    if [ ! -f "$CKPT_ROOT/$NAME/epoch_0119.tar" ]; then echo "skipped: no $CKPT_ROOT/$NAME/epoch_0119.tar"; continue; fi
     python eval_ckpt.py "$CKPT_ROOT/$NAME/epoch_0119.tar" --split "$SPLIT" --variant "$VARIANT" \
       -c "$CONFIG" -o "$OUT_ROOT/$NAME.json"
   elif [ "$MODE" = "train" ]; then
