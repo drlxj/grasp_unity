@@ -24,18 +24,25 @@ for every object, how well the hand gesture fits it. Both run on the same comput
 
 You need a Windows PC, a Meta Quest 2 or 3 with a USB cable, and [conda](https://docs.conda.io).
 
-1. **Python.** From the root of the repository:
+1. **Code.** Clone the repository to a short path, as some file paths in it come close to the length limit of Windows:
+
+   ```bash
+   git clone https://github.com/drlxj/grasp_unity.git D:/grasp_unity
+   cd D:/grasp_unity
+   ```
+
+2. **Python.** From the root of the repository:
 
    ```bash
    conda env create -f environment.yml
    conda activate point-and-grasp
    ```
 
-2. **Unity.** Install [Unity Hub](https://unity.com/download) and the editor version
+3. **Unity.** Install [Unity Hub](https://unity.com/download) and the editor version
    [2022.3.62f3](https://unity.com/releases/editor/whats-new/2022.3.62f3), then add the `DistanceGrasp` folder as a
    project in Unity Hub. The first time you open it, Unity imports all assets, which takes a while.
 
-3. **Headset.** Connect the headset to the PC through Quest Link and turn on hand tracking. If you have not done this
+4. **Headset.** Connect the headset to the PC through Quest Link and turn on hand tracking. If you have not done this
    before, [this video](https://www.youtube.com/watch?v=tGZgJ5XtOXo) shows it from 1:00 to 5:16.
 
 ## Run

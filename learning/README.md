@@ -8,9 +8,9 @@ Given a 3D hand pose (21 joints relative to the wrist, 63-D) and a candidate obj
 
 ## 1. Set up
 
-From the root of the repository:
-
 ```bash
+git clone https://github.com/drlxj/grasp_unity.git D:/grasp_unity   # or any other short path
+cd D:/grasp_unity
 conda env create -f environment.yml
 conda activate point-and-grasp
 ```
