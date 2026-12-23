@@ -9,7 +9,7 @@
 set -e
 MODE=${1:-eval}
 ONLY=$2
-CKPT_ROOT=../checkpoints
+CKPT_ROOT=../../checkpoints
 OUT_ROOT=../my_results
 CONFIG=configs/config.toml
 

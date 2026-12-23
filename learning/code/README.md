@@ -12,7 +12,7 @@ python preprocess_data.py <data_root>
 python train.py --split within_subject --variant dual -ep dual_within
 
 # 3. Evaluate a checkpoint
-python eval_ckpt.py ../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar \
+python eval_ckpt.py ../../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar \
     --split within_subject --variant dual -o ../my_results/dual_within.json
 
 # 4. Regression check against tests/baseline

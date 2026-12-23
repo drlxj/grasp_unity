@@ -98,7 +98,7 @@ def checkpoints_part(config_path, out):
 
     paths, probs, metrics = None, {}, {}
     for name, (split, variant) in experiments.items():
-        checkpoint = CODE.parent / "checkpoints" / name / "epoch_0119.tar"
+        checkpoint = CODE.parents[1] / "checkpoints" / name / "epoch_0119.tar"
         state = torch.load(checkpoint, map_location="cpu", weights_only=False)
         network = VARIANTS[variant]()
         network.load_state_dict(state["model_state_dict"])

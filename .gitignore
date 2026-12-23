@@ -14,8 +14,12 @@ __pycache__
 # !DistanceGrasp/Packages/com.meta.xr.sdk.interaction@66.0.0
 
 results/
-data/
+/data/
 python/files/
+
+# trained models: only the one app.py loads is tracked
+/checkpoints/*
+!/checkpoints/0026_dual_branch_within_subject/
 session_npz_files
 
 DistanceGrasp/Temp

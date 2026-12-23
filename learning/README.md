@@ -81,7 +81,7 @@ python train.py --split cross_subject --variant single -ep single_cross_subj
 ### Evaluate a single checkpoint
 
 ```bash
-python eval_ckpt.py ../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar \
+python eval_ckpt.py ../../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar \
     --split within_subject --variant dual \
     -o ../my_results/dual_within.json
 ```
@@ -100,7 +100,7 @@ bash reproduce.sh train                                 # retrain all models fro
 
 ## 5. Expected Results
 
-Validation-split metrics at epoch 119 for the provided checkpoints (`checkpoints/<experiment>/epoch_0119.tar`):
+Validation-split metrics at epoch 119 for the provided checkpoints (`checkpoints/<experiment>/epoch_0119.tar` at the repository root):
 
 | Experiment | Split | Variant | Accuracy | Precision | Recall | F1-Score | AUC-ROC | ECE |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

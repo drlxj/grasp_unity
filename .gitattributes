@@ -1,0 +1,2 @@
+# bash cannot run a script checked out with CRLF
+learning/**/*.sh text eol=lf

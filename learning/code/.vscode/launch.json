@@ -7,7 +7,7 @@
             "request": "launch",
             "program": "${workspaceFolder}/eval_ckpt.py",
             "args": [
-                "../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar",
+                "../../checkpoints/0026_dual_branch_within_subject/epoch_0119.tar",
                 "--split", "within_subject",
                 "--variant", "dual",
                 "-c", "configs/config.toml",
