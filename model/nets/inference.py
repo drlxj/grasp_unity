@@ -4,7 +4,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-_DEFAULT_BPS_PATH = Path(__file__).resolve().parents[1] / "files" / "bps_new.npz"
+# Shared with training: the BPS basis the checkpoints were trained on.
+_DEFAULT_BPS_PATH = Path(__file__).resolve().parents[2] / "learning" / "code" / "assets" / "unity_objects.npz"
 
 
 class _DummyTomlkitObj:
@@ -58,7 +59,7 @@ class InferenceNet(nn.Module):
         super().__init__()
 
         # Load every 4th basis point (4096 -> 1024), matching dual_branch.py's [:, ::4] slice
-        basis = np.load(bps_path)["basis"][::4]
+        basis = np.load(bps_path)["bps_basis"][::4]
         self.register_buffer("bps_basis", torch.from_numpy(basis).to(torch.float32), persistent=False)
         self._bps_cache = {}
 
