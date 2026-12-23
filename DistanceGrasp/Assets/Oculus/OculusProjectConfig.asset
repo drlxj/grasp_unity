@@ -15,7 +15,7 @@ MonoBehaviour:
   targetDeviceTypes: 010000000200000003000000
   allowOptional3DofHeadTracking: 0
   handTrackingSupport: 1
-  handTrackingFrequency: 1
+  handTrackingFrequency: 0
   handTrackingVersion: 0
   anchorSupport: 0
   sharedAnchorSupport: 0
@@ -41,5 +41,5 @@ MonoBehaviour:
   systemSplashScreen: {fileID: 0}
   systemSplashScreenType: 0
   _systemLoadingScreenBackground: 0
-  ovrPluginMd5Win64: 33685b25e1b4f2b6c1632069bc88783645d82b401e7e3dc29a22f8cd2b0be994
-  ovrPluginMd5Android: b9e59102e373e2d7a97cd1dbe38cac150492193e16ddda04143ad739f6b048b6
+  ovrPluginMd5Win64: 33685b25e1b4f2b6c1632069bc8878360efada25c0bffbb7705b394928d7f885
+  ovrPluginMd5Android: b9e59102e373e2d7a97cd1dbe38cac15912d81549fb9694fca1aa25618bc2ea1

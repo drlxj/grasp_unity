@@ -225,21 +225,3 @@ public class DataPackageSimplified : MonoBehaviour
 }
 
 
-public class ExpConfig : MonoBehaviour
-{
-    // Default method: Unity Original SDK
-    public float Weight = 0f;
-    // Default Occlusion: No Occlusion
-    public bool Occlusion = false;
-    // Default Distance: 0.15f (Camera Distance: 3m)
-    public float AngularDistance = 0.15f;
-
-
-    public ExpConfig(float weight, bool occlusion, float dis)
-    {
-        Weight = weight;
-        Occlusion = occlusion;
-        AngularDistance = dis;
-    }
-
-}

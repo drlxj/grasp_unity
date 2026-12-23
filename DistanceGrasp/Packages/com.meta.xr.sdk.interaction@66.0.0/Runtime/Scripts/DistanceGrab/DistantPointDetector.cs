@@ -160,7 +160,9 @@ namespace Oculus.Interaction
 
                 } else {
                     // head-hand
-                    Vector3 headPosition = _frustums.AidFrustum.getPosition();
+                    Vector3 headPosition = _frustums.AidFrustum != null
+                        ? _frustums.AidFrustum.getPosition()
+                        : (Camera.main != null ? Camera.main.transform.position : Vector3.zero);
                     if (!searchFrustrum.HitsColliderGaussianHeadHand(headPosition, collider, out score, out Vector3 hitPoint))
                     {
                         continue;

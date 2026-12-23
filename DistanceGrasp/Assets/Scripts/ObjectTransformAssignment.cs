@@ -4,69 +4,69 @@
 // using UnityEngine;
 // using System;
 
-// // public class ObjectTransformData
-// // {
-// //     public List<string> seq_name { get; set; }
-// //     public List<List<List<float>>> object_rotation { get; set; }
-
-// //     public override string ToString()
-// //     {
-// //         string seqNames = string.Join(", ", seq_name);
-// //         string rotations = "";
-
-// //         for (int i = 0; i < object_rotation.Count; i++)
-// //         {
-// //             rotations += $"Rotation {i}: {string.Join(", ", object_rotation[i])}\n";
-// //         }
-
-// //         return $"seq_name: [{seqNames}], \nobject_rotation: \n{rotations}";
-// //     }
-// // }
-
 // public class ObjectTransformData
 // {
 //     public List<string> seq_name { get; set; }
 //     public List<List<List<float>>> object_rotation { get; set; }
-//     public List<List<float>> object_translation { get; set; }
-//     public List<List<List<float>>> subject_joints_pos_rel2wrist { get; set; }
-//     // public List<List<List<float>>> subject_vertices_pos_rel2wrist { get; set; }
-    
 
 //     public override string ToString()
 //     {
 //         string seqNames = string.Join(", ", seq_name);
 //         string rotations = "";
-//         string translations = "";
-//         string joints = "";
-//         // string vertices = "";
 
 //         for (int i = 0; i < object_rotation.Count; i++)
 //         {
 //             rotations += $"Rotation {i}: {string.Join(", ", object_rotation[i])}\n";
 //         }
 
-//         for (int i = 0; i < object_translation.Count; i++)
-//         {
-//             translations += $"Translation {i}: {string.Join(", ", object_translation[i])}\n";
-//         }
-
-//         for (int i = 0; i < subject_joints_pos_rel2wrist.Count; i++)
-//         {
-//             joints += $"Joints {i}: {string.Join(", ", subject_joints_pos_rel2wrist[i])}\n";
-//         }
-
-//         // for (int i = 0; i < subject_vertices_pos_rel2wrist.Count; i++)
-//         // {
-//         //     vertices += $"Vertices {i}: {string.Join(", ", subject_vertices_pos_rel2wrist[i])}\n";
-//         // }
-
-//         return $"seq_name: [{seqNames}], \n" +
-//                $"object_rotation: \n{rotations}" +
-//                $"object_translation: \n{translations}" +
-//                $"subject_joints_pos_rel2wrist: \n{joints}"; //+
-//             //    $"subject_vertices_pos_rel2wrist: \n{vertices}";
+//         return $"seq_name: [{seqNames}], \nobject_rotation: \n{rotations}";
 //     }
 // }
+
+// // public class ObjectTransformData
+// // {
+// //     public List<string> seq_name { get; set; }
+// //     public List<List<List<float>>> object_rotation { get; set; }
+// //     public List<List<float>> object_translation { get; set; }
+// //     public List<List<List<float>>> subject_joints_pos_rel2wrist { get; set; }
+// //     // public List<List<List<float>>> subject_vertices_pos_rel2wrist { get; set; }
+    
+
+// //     public override string ToString()
+// //     {
+// //         string seqNames = string.Join(", ", seq_name);
+// //         string rotations = "";
+// //         string translations = "";
+// //         string joints = "";
+// //         // string vertices = "";
+
+// //         for (int i = 0; i < object_rotation.Count; i++)
+// //         {
+// //             rotations += $"Rotation {i}: {string.Join(", ", object_rotation[i])}\n";
+// //         }
+
+// //         for (int i = 0; i < object_translation.Count; i++)
+// //         {
+// //             translations += $"Translation {i}: {string.Join(", ", object_translation[i])}\n";
+// //         }
+
+// //         for (int i = 0; i < subject_joints_pos_rel2wrist.Count; i++)
+// //         {
+// //             joints += $"Joints {i}: {string.Join(", ", subject_joints_pos_rel2wrist[i])}\n";
+// //         }
+
+// //         // for (int i = 0; i < subject_vertices_pos_rel2wrist.Count; i++)
+// //         // {
+// //         //     vertices += $"Vertices {i}: {string.Join(", ", subject_vertices_pos_rel2wrist[i])}\n";
+// //         // }
+
+// //         return $"seq_name: [{seqNames}], \n" +
+// //                $"object_rotation: \n{rotations}" +
+// //                $"object_translation: \n{translations}" +
+// //                $"subject_joints_pos_rel2wrist: \n{joints}"; //+
+// //             //    $"subject_vertices_pos_rel2wrist: \n{vertices}";
+// //     }
+// // }
 
 
 
@@ -135,10 +135,8 @@
 
 //             ObjectTransformData object_transform_set = transformData[object_name];
 
-//             int randomIndex = UnityEngine.Random.Range(0, object_transform_set.seq_name.Count);
-//             // int randomIndex = 3;
-//             // if (object_name == "waterbottle")
-//             //     randomIndex = 290;
+//             // int randomIndex = UnityEngine.Random.Range(0, object_transform_set.seq_name.Count);
+//             int randomIndex = 0;
 
 //             List<List<float>> object_rotation_matrix = object_transform_set.object_rotation[randomIndex];
 
@@ -149,17 +147,17 @@
 //             matrix_python.SetRow(1, new Vector4(object_rotation_matrix[1][0], object_rotation_matrix[1][1], object_rotation_matrix[1][2], 0));
 //             matrix_python.SetRow(2, new Vector4(object_rotation_matrix[2][0], object_rotation_matrix[2][1], object_rotation_matrix[2][2], 0));
 //             matrix_python.SetRow(3, new Vector4(0, 0, 0, 1));  // Set the last row for a valid transformation matrix
-//             // Debug.Log("-------");
-//             // Debug.Log(matrix_python.GetRow(0));
-//             // Debug.Log(matrix_python.GetRow(1));
-//             // Debug.Log(matrix_python.GetRow(2));
-//             // Debug.Log(matrix_python.GetRow(3));
+//                                                                // Debug.Log("-------");
+//                                                                // Debug.Log(matrix_python.GetRow(0));
+//                                                                // Debug.Log(matrix_python.GetRow(1));
+//                                                                // Debug.Log(matrix_python.GetRow(2));
+//                                                                // Debug.Log(matrix_python.GetRow(3));
 
-//             Matrix4x4 matrix_unity = T_unity2python * matrix_python * T_unity2python;
-//             current_object.transform.rotation = matrix_unity; //rotation_unity;
-// //            current_object.transform.eulerAngles = new Vector3(-20.875f, -85.646f, -114.245f);
+//             // Matrix4x4 matrix_unity = T_unity2python * matrix_python * T_unity2python;
+//             Matrix4x4 matrix_unity = T_python2unity * matrix_python ;
+//             current_object.transform.rotation = matrix_unity.rotation; //rotation_unity;
 
-//             Matrix4x4 rotationMatrix = Matrix4x4.Rotate(current_object.transform.rotation);
+//             // Matrix4x4 rotationMatrix = Matrix4x4.Rotate(current_object.transform.rotation);
 //             string matrixString = "";
 //             for (int id = 0; id < 3; id++)
 //             {
@@ -241,6 +239,7 @@ using System;
 
 public class ObjectTransformData
 {
+    public List<string> seq_name { get; set; }
     public List<List<float>> object_rotation { get; set; }
 }
 
@@ -284,9 +283,7 @@ public class ObjectTransformAssignment : MonoBehaviour
         for (int i = 0; i < objects.Length; i++)
         {
             GameObject current_object = objects[i];
-           
             string object_name = current_object.name;
-        
             object_name = object_name.Replace("_", "");
 
             if (!transformData.ContainsKey(object_name))
@@ -297,9 +294,10 @@ public class ObjectTransformAssignment : MonoBehaviour
 
             ObjectTransformData object_transform_set = transformData[object_name];
 
-            int randomIndex = UnityEngine.Random.Range(0, object_transform_set.object_rotation.Count);
+            // int randomIndex = UnityEngine.Random.Range(0, object_transform_set.object_rotation.Count);
+            int randomIndex = 0;
             List<float> rotationData = object_transform_set.object_rotation[randomIndex];
-            
+    
             if (rotationData.Count != 4)
             {
                 Debug.LogError($"Invalid rotation data length for {object_name} at index {randomIndex}");
@@ -307,8 +305,10 @@ public class ObjectTransformAssignment : MonoBehaviour
             }
 
             Quaternion rotation_unity = new Quaternion(rotationData[0], rotationData[1], rotationData[2], rotationData[3]);
+            // python2unity 
+            rotation_unity = new Quaternion(rotationData[1], -rotationData[2], -rotationData[3], rotationData[0]); // python: (w, x, y, z) -> python: (x, y, z, w)
             current_object.transform.rotation = rotation_unity;
-            Debug.Log($"Assigned {object_name} from {object_transform_set.object_rotation[randomIndex]} index {randomIndex} with matrix"  + string.Join(", ", rotation_unity));
+            Debug.Log($"Assigned {object_name} from {object_transform_set.seq_name[randomIndex]} index {randomIndex} with matrix" + string.Join(", ", rotation_unity));
 
         }
     }

@@ -10,12 +10,13 @@ public class Session : MonoBehaviour
 
     [Header("Object Generation Settings")]
     public string prefabFolderName = "Prefab_test";
+    public bool useOriginalPositions = false;  // 是否使用原始位置摆放物体
 
     [Header("Arc Placement Settings")]
     public float angleStep = 3.0f;           // 弧形区域的角度（度）
     private float arcRadius = 2.0f;           // 弧形区域的半径
     private float deltaHeight = 0.002f;          // 弧形区域的高度范围
-    private float deltaRadius = 0.1f;        // 最小距离
+    private float deltaRadius = 0.20f;        // 最小距离
 
     [HideInInspector]
     public GameObject[] Objects;
@@ -26,6 +27,7 @@ public class Session : MonoBehaviour
     private int objectCount;
     private System.Random rng = new System.Random();
     private int[] placementOrder;  // 物体放置顺序数组
+    private int? fixedSeed = null;  // 固定种子值，用于确保一致性
 
     /*
      * Experiment Configuration Set here.
@@ -44,6 +46,7 @@ public class Session : MonoBehaviour
         expConfigs.Add('P', new ExpConfig(1f)); // pure pointing, head-hand
         expConfigs.Add('G', new ExpConfig(2f)); // pure gesture
         expConfigs.Add('C', new ExpConfig(3f)); // combi, pointing head-hand + gesture
+        expConfigs.Add('E', new ExpConfig(4f)); // expand selection technique
     }
 
      private void Start()
@@ -119,7 +122,14 @@ public class Session : MonoBehaviour
     private void GenerateObjects()
     {
         LoadPrefabs();
-        InstantiateAndPlaceObjects();
+        if (useOriginalPositions)
+        {
+            InstantiateAndPlaceObjectsAtOriginalPositions();
+        }
+        else
+        {
+            InstantiateAndPlaceObjects();
+        }
         // LogObjectInfo();
     }
 
@@ -130,11 +140,11 @@ public class Session : MonoBehaviour
     {
         Prefabs = Resources.LoadAll<GameObject>(prefabFolderName);
         if (Prefabs == null || Prefabs.Length == 0)
-        {
+            {
             Debug.LogError($"No prefabs found in folder: {prefabFolderName}");
             return;
         }
-
+        
         FisherYatesShuffle(Prefabs);
         objectCount = Prefabs.Length;
         Objects = new GameObject[objectCount];
@@ -159,7 +169,7 @@ public class Session : MonoBehaviour
             float currentAngle = startAngle + (i * angleStep);
             float angleRad = currentAngle * Mathf.Deg2Rad;
             Vector3 arcPosition = CalculateArcPosition(startPos, currentAngle, angleRad);
-            arcPosition.z += i%2 * deltaRadius;
+            arcPosition.z += i%objectCount * deltaRadius;
             arcPositionList.Add(arcPosition);
         }
         FisherYatesShuffle(arcPositionList);
@@ -176,6 +186,30 @@ public class Session : MonoBehaviour
         }
 
         Debug.Log($"Placed {objectCount} objects in an arc with radius {arcRadius}, angle {arcAngle}°, and height range {deltaHeight}.");
+    }
+
+    /// <summary>
+    /// 实例化并摆放物体（使用原始位置）
+    /// </summary>
+    private void InstantiateAndPlaceObjectsAtOriginalPositions()
+    {
+        for (int i = 0; i < objectCount; i++)
+        {
+            GameObject instance = Instantiate(Prefabs[i % Prefabs.Length]);
+            instance.name = Prefabs[i % Prefabs.Length].name;
+            
+            // 使用预制体的原始位置和旋转
+            Vector3 originalPosition = Prefabs[i % Prefabs.Length].transform.position;
+            Quaternion originalRotation = Prefabs[i % Prefabs.Length].transform.rotation;
+            
+            instance.transform.position = originalPosition;
+            instance.transform.rotation = originalRotation;
+            
+            Objects[i] = instance;
+            objNames[i] = instance.name;
+        }
+        
+        Debug.Log($"Generated {objectCount} objects using original positions from {prefabFolderName}");
     }
 
     /// <summary>
@@ -225,15 +259,15 @@ public class Session : MonoBehaviour
     }
 
     private void FisherYatesShuffle(List<Vector3> list)
-{
-    for (int i = list.Count - 1; i > 0; i--)
     {
-        int j = rng.Next(i + 1);
-        Vector3 temp = list[i];
-        list[i] = list[j];
-        list[j] = temp;
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            Vector3 temp = list[i];
+            list[i] = list[j];
+            list[j] = temp;
+        }
     }
-}
 
     /// <summary>
     /// 获取物体数组
@@ -269,6 +303,37 @@ public class Session : MonoBehaviour
         }
 
         GenerateObjects();
+    }
+    
+    /// <summary>
+    /// 设置固定种子值，用于确保物体摆放的一致性
+    /// </summary>
+    /// <param name="seed">种子值</param>
+    public void SetFixedSeed(int seed)
+    {
+        fixedSeed = seed;
+        rng = new System.Random(seed);
+        Debug.Log($"Session fixed seed set to: {seed}");
+    }
+    
+    /// <summary>
+    /// 清除固定种子，恢复随机生成
+    /// </summary>
+    public void ClearFixedSeed()
+    {
+        fixedSeed = null;
+        rng = new System.Random();
+        Debug.Log("Session fixed seed cleared, using random generation");
+    }
+
+    
+    /// <summary>
+    /// 获取当前固定种子值
+    /// </summary>
+    /// <returns>固定种子值，如果没有设置则返回null</returns>
+    public int? GetFixedSeed()
+    {
+        return fixedSeed;
     }
 }
 

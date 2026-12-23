@@ -48,6 +48,7 @@ namespace Oculus.Interaction.HandGrab
         public float MethodID {get; set; }
         public bool DebugSwitch {get; set;}
         public List<string> candidateScores = new List<string>(); // ours: List to store the scores
+        public int CurrentPacketId { get; set; } // 当前数据包的ID
 
         
         [HideInInspector]
@@ -56,6 +57,12 @@ namespace Oculus.Interaction.HandGrab
         public GameObject HandVisual;
         private bool Calibration;
 
+        [Header("Keyboard Control")]
+        [Tooltip("Use space key for selection confirmation instead of pinch gesture")]
+        public bool useSpaceKeyForSelection = true;
+        
+        // Track if we're in space key selection mode
+        private bool spaceKeySelectionMode = false;
 
         [HideInInspector]
         public GameObject TargetObject { get; set; }
@@ -216,6 +223,50 @@ namespace Oculus.Interaction.HandGrab
             this.RightObject = false;
             // InitialLogFile(out csvFilePath);
             // TargetObject.GetComponentInChildren<MeshRenderer>().material.SetFloat("_Highlighted", 1);
+
+            // 自动启用ray可视化（如果DebugSwitch启用）
+            if (DebugSwitch)
+            {
+                EnableRayVisualization();
+            }
+        }
+
+        /// <summary>
+        /// 启用从head到wrist的ray可视化
+        /// </summary>
+        private void EnableRayVisualization()
+        {
+            // 获取SelectionFrustum（通常是HandFrustumWide或HandFrustumNarrow）
+            var detectionFrustums = _distantCandidateComputer.DetectionFrustums;
+            
+            // 在SelectionFrustum上启用可视化
+            if (detectionFrustums.SelectionFrustum != null)
+            {
+                detectionFrustums.SelectionFrustum.VisualizeHeadToWristRay = true;
+                detectionFrustums.SelectionFrustum.RayVisualizationLength = 10.0f;
+                
+                // 如果AidFrustum存在，设置引用
+                if (detectionFrustums.AidFrustum != null)
+                {
+                    detectionFrustums.SelectionFrustum.SetAidFrustum(detectionFrustums.AidFrustum);
+                }
+                
+                Debug.Log($"[DistanceHandGrabInteractor] Enabled ray visualization on SelectionFrustum: {detectionFrustums.SelectionFrustum.gameObject.name}");
+            }
+
+            // 在DeselectionFrustum上也启用（如果存在）
+            if (detectionFrustums.DeselectionFrustum != null)
+            {
+                detectionFrustums.DeselectionFrustum.VisualizeHeadToWristRay = true;
+                detectionFrustums.DeselectionFrustum.RayVisualizationLength = 10.0f;
+                
+                if (detectionFrustums.AidFrustum != null)
+                {
+                    detectionFrustums.DeselectionFrustum.SetAidFrustum(detectionFrustums.AidFrustum);
+                }
+                
+                Debug.Log($"[DistanceHandGrabInteractor] Enabled ray visualization on DeselectionFrustum: {detectionFrustums.DeselectionFrustum.gameObject.name}");
+            }
         }
 
         private bool IsObjectPlacedCorrectly()
@@ -259,11 +310,35 @@ namespace Oculus.Interaction.HandGrab
 
             UpdateTarget(Interactable);
 
-            // Decide pitch or Grab
-            _currentGrabType = this.ComputeShouldSelect(Interactable);
-            if (_currentGrabType != GrabTypeFlags.None)
+            // Check for space key input for selection confirmation
+            if (useSpaceKeyForSelection && UnityEngine.Input.GetKeyDown(KeyCode.Space))
             {
-                _handGrabShouldSelect = true;
+                if (SelectedInteractable == null)
+                {
+                    // No object selected, select the current interactable
+                    Debug.Log($"Space key pressed - selecting object: {Interactable.GetObjName()}");
+                    _handGrabShouldSelect = true;
+                    spaceKeySelectionMode = true;
+                }
+                else
+                {
+                    // Object already selected, cancel selection
+                    Debug.Log($"Space key pressed - canceling selection of: {SelectedInteractable.GetObjName()}");
+                    _handGrabShouldUnselect = true;
+                    spaceKeySelectionMode = false;
+                }
+                return;
+            }
+
+            // Original pinch gesture logic (only if not using space key)
+            if (!useSpaceKeyForSelection)
+            {
+                // Decide pitch or Grab
+                _currentGrabType = this.ComputeShouldSelect(Interactable);
+                if (_currentGrabType != GrabTypeFlags.None)
+                {
+                    _handGrabShouldSelect = true;
+                }
             }
         }
 
@@ -285,17 +360,31 @@ namespace Oculus.Interaction.HandGrab
         */
         protected override void DoSelectUpdate()
         {
-            _handGrabShouldUnselect = false;
+            // _handGrabShouldUnselect = false; //Uncomment this line to allow unselecting with space key
             if (SelectedInteractable == null)
             {
                 _handGrabShouldUnselect = true;
                 return;
             }
 
+            // In space key mode, check if we should unselect
+            if (useSpaceKeyForSelection && spaceKeySelectionMode)
+            {
+                // Check if space key was pressed to cancel selection
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Space))
+                {
+                    Debug.Log("Space key mode: Canceling selection");
+                    _handGrabShouldUnselect = true;
+                    spaceKeySelectionMode = false;
+                    return;
+                }
+            }
+
             Vector3 offset = Vector3.zero;
             if (IsGestureProbability)
             {   
                 offset = RelativePosList[SelectedInteractable.GetObjName()];
+                offset = new Vector3(-0.1f, 0.1f, 0.1f);
                 SelectedInteractable.ObjectOffset = offset;
             }
 
@@ -305,16 +394,19 @@ namespace Oculus.Interaction.HandGrab
             Movement.UpdateTarget(handGrabPose);
             Movement.Tick();
 
-            GrabTypeFlags selectingGrabs = this.ComputeShouldSelect(SelectedInteractable);
-            GrabTypeFlags unselectingGrabs = this.ComputeShouldUnselect(SelectedInteractable);
-            _currentGrabType |= selectingGrabs;
-            _currentGrabType &= ~unselectingGrabs;
-
-            if (unselectingGrabs != GrabTypeFlags.None
-                && _currentGrabType == GrabTypeFlags.None)
+            // Only use gesture-based unselecting if not using space key
+            if (!useSpaceKeyForSelection)
             {
-                _handGrabShouldUnselect = true;
+                GrabTypeFlags selectingGrabs = this.ComputeShouldSelect(SelectedInteractable);
+                GrabTypeFlags unselectingGrabs = this.ComputeShouldUnselect(SelectedInteractable);
+                _currentGrabType |= selectingGrabs;
+                _currentGrabType &= ~unselectingGrabs;
 
+                if (unselectingGrabs != GrabTypeFlags.None
+                    && _currentGrabType == GrabTypeFlags.None)
+                {
+                    _handGrabShouldUnselect = true;
+                }
             }
         }
 
@@ -326,7 +418,7 @@ namespace Oculus.Interaction.HandGrab
         {
             if (interactable != null)
             {
-                // TODO: after selection, add predicted offset
+                // Once selection is confirmed, initialize hand position and grab strength
                 WristToGrabPoseOffset = this.GetGrabOffset();
                 this.Movement = this.GenerateMovement(interactable);
                 SetGrabStrength(1f);
@@ -337,26 +429,41 @@ namespace Oculus.Interaction.HandGrab
                 if (interactable.ObjID == Target.ObjID)
                 {
                     RightObject = true;
-                    CatchTime = Time.time - StartTime;
                     AttemptCount++;
+                    CatchTime = Time.time - StartTime;
                     LastObject = TargetObject;
-                    Debug.Log($"Log: {CatchTime}s used for catching {interactable.GetObjName()}, total attempt: {AttemptCount}.");
-                    // AppendInfo(interactable, CatchTime, AttemptCount);
-                    // Need to Reset
-                    OnSelectTrue?.Invoke(this, EventArgs.Empty);
+                    
+                    // In space key mode, immediately trigger selection event
+                    if (useSpaceKeyForSelection && spaceKeySelectionMode)
+                    {
+                        Debug.Log($"Space key selection: {interactable.GetObjName()}");
+                        OnSelectTrue?.Invoke(this, EventArgs.Empty);
+                        StartCoroutine(UnselectAfterFrame()); 
+                        Debug.Log("selection with space key");
+                    }
+                    else
+                    {
+                        // Original behavior for pinch gesture mode
+                        OnSelectTrue?.Invoke(this, EventArgs.Empty);
+                    }
                 } 
                 else
                 {
                     RightObject = false;
                     AttemptCount++;
-                    // if (AttemptCount >= MaxAttempt) {
-                    //     CatchTime = Time.time - StartTime;
-                    //     LastObject = TargetObject;
-                    //     Debug.Log($"Log: {CatchTime}s used for trying to catch {interactable.GetObjName()} but failed with {AttemptCount} chance.");
-                    //     AppendInfo(interactable, CatchTime, AttemptCount);
-                    //     OnSelectInterrupt?.Invoke(this, EventArgs.Empty);
-                    // }
-                    OnSelectFalse?.Invoke(this, EventArgs.Empty);
+                    
+                    // In space key mode, immediately trigger wrong selection event
+                    if (useSpaceKeyForSelection && spaceKeySelectionMode)
+                    {
+                        Debug.Log($"Space key wrong selection: {interactable.GetObjName()}");
+                        OnSelectFalse?.Invoke(this, EventArgs.Empty);
+                        StartCoroutine(UnselectAfterFrame());
+                    }
+                    else
+                    {
+                        // Original behavior for pinch gesture mode
+                        OnSelectFalse?.Invoke(this, EventArgs.Empty);
+                    }
                 }
             }
 
@@ -443,7 +550,7 @@ namespace Oculus.Interaction.HandGrab
             {
                 this._distantCandidateComputer.MethodID = MethodID;
                 interactable = _distantCandidateComputer.ComputeCandidate(
-                DistanceHandGrabInteractable.Registry, this, GestureProbabilityList, out Vector3 bestHitPoint);
+                DistanceHandGrabInteractable.Registry, this, GestureProbabilityList, out Vector3 bestHitPoint, CurrentPacketId);
                 HitPoint = bestHitPoint;
                 candidateScores = this._distantCandidateComputer.candidateScores;
             } 
@@ -461,6 +568,9 @@ namespace Oculus.Interaction.HandGrab
                 return null;
             }
 
+            // 更新ray可视化的目标位置（物体位置）
+            UpdateRayVisualizationTarget(HitPoint);
+
             GrabTypeFlags selectingGrabTypes = SelectingGrabTypes(interactable);
             GrabPoseScore score = this.GetPoseScore(interactable, selectingGrabTypes, ref _cachedResult);
 
@@ -471,6 +581,31 @@ namespace Oculus.Interaction.HandGrab
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 更新ray可视化的目标位置（物体位置）
+        /// </summary>
+        private void UpdateRayVisualizationTarget(Vector3 targetPosition)
+        {
+            if (!DebugSwitch)
+            {
+                return;
+            }
+
+            var detectionFrustums = _distantCandidateComputer.DetectionFrustums;
+            
+            // 更新SelectionFrustum的目标位置
+            if (detectionFrustums.SelectionFrustum != null)
+            {
+                detectionFrustums.SelectionFrustum.SetTargetPosition(targetPosition);
+            }
+
+            // 更新DeselectionFrustum的目标位置
+            if (detectionFrustums.DeselectionFrustum != null)
+            {
+                detectionFrustums.DeselectionFrustum.SetTargetPosition(targetPosition);
+            }
         }
 
         private GrabTypeFlags SelectingGrabTypes(IHandGrabInteractable interactable)
@@ -504,8 +639,10 @@ namespace Oculus.Interaction.HandGrab
             }
             // ATTENTION: at python program, there is matrix R_unity2python = [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], as you can see that the x-axis is reversed, so there should be a negative sign
             // offset.x *= -1;
-
-            // TODO: GetPoseOffset in HandGrabInteraction.cs are be refered in many areas
+            // Change the object position relative to the wrist
+            offset = new Vector3(0.0f, 0.0f, 0.1f);
+            // offset = new Vector3(0.1f, 0f, -0.2f);
+            // Set interactable position to the offset
             Pose pose;
             this.Hand.GetRootPose(out pose);
             this.PinchPoint.position = offset + pose.position; 
@@ -650,6 +787,20 @@ namespace Oculus.Interaction.HandGrab
             _velocityCalculator = velocityCalculator as UnityEngine.Object;
             VelocityCalculator = velocityCalculator;
         }
+        /// <summary>
+        /// 在下一帧取消选择物体（用于空格键模式）
+        /// </summary>
+        private System.Collections.IEnumerator UnselectAfterFrame()
+        {
+            yield return null; // 等待一帧
+            
+            if (SelectedInteractable != null)
+            {
+                Debug.Log("Space key mode: Unselecting object after selection event");
+                _handGrabShouldUnselect = true;
+            }
+        }
+        
         #endregion
     }
 }

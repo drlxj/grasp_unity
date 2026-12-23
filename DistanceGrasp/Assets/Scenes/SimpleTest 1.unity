@@ -2837,7 +2837,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7215171682644439251, guid: f54012181eacade4ea242c65f804720f, type: 3}
       propertyPath: m_showState
-      value: 3
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7409181406026459231, guid: f54012181eacade4ea242c65f804720f, type: 3}
       propertyPath: _ovrHand

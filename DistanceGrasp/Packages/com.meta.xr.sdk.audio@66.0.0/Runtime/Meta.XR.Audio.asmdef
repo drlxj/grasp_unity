@@ -1,12 +1,8 @@
 {
     "name": "Meta.XR.Audio",
+    "rootNamespace": "",
     "references": [],
-    "includePlatforms": [
-        "Android",
-        "Editor",
-        "macOSStandalone",
-        "WindowsStandalone64"
-    ],
+    "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
@@ -14,16 +10,6 @@
     "autoReferenced": true,
     "defineConstraints": [],
     "versionDefines": [
-        {
-            "name": "com.unity.xr.management",
-            "expression": "",
-            "define": "USING_XR_MANAGEMENT"
-        },
-        {
-            "name": "com.unity.xr.oculus",
-            "expression": "",
-            "define": "USING_XR_SDK_OCULUS"
-        },
         {
             "define": "OVR_UNITY_PACKAGE_MANAGER",
             "name": "com.meta.xr.sdk.audio",

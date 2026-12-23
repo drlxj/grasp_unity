@@ -41,11 +41,53 @@ namespace Oculus.VR.Editor
 
         public static bool IsOVRPluginUnityProvidedActivated() => Supplier.IsOVRPluginUnityProvidedActivated();
 
+        /// <summary>
+        /// Resolves the asset path to this script. Avoids MonoScript.FromScriptableObject(CreateInstance) which can
+        /// return an empty path, and does not use MonoScript.FindScriptFromType (not available on older Unity).
+        /// </summary>
+        internal static string GetOVRPluginInfoScriptAssetPath()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("OVRPluginInfo"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith("OVRPluginInfo.cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var ms = AssetDatabase.LoadAssetAtPath<MonoScript>(path);
+                if (ms != null && ms.GetClass() == typeof(OVRPluginInfo))
+                {
+                    return path;
+                }
+            }
+
+            var so = CreateInstance(typeof(OVRPluginInfo));
+            var script = MonoScript.FromScriptableObject(so);
+            UnityEngine.Object.DestroyImmediate(so);
+            var fallbackPath = script != null ? AssetDatabase.GetAssetPath(script) : null;
+            if (!string.IsNullOrWhiteSpace(fallbackPath))
+            {
+                return fallbackPath;
+            }
+
+            var packageInfo =
+                UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(OVRPluginInfo).Assembly);
+            if (packageInfo != null && !string.IsNullOrEmpty(packageInfo.assetPath))
+            {
+                return $"{packageInfo.assetPath}/Editor/OVRPluginInfo.cs";
+            }
+
+            return null;
+        }
+
         public static string GetUtilitiesRootPath()
         {
-            var so = ScriptableObject.CreateInstance(typeof(OVRPluginInfo));
-            var script = MonoScript.FromScriptableObject(so);
-            string assetPath = AssetDatabase.GetAssetPath(script);
+            string assetPath = GetOVRPluginInfoScriptAssetPath();
+            if (string.IsNullOrWhiteSpace(assetPath))
+            {
+                throw new DirectoryNotFoundException("Unable to resolve OVRPluginInfo.cs asset path.");
+            }
 
             var editorDir = Directory.GetParent(assetPath);
             if (editorDir == null)
@@ -66,17 +108,23 @@ namespace Oculus.VR.Editor
 
         public static UnityEditor.PackageManager.PackageInfo GetUtilitiesPackageInfo()
         {
-            var so = ScriptableObject.CreateInstance(typeof(OVRPluginInfo));
-            var script = MonoScript.FromScriptableObject(so);
-            string assetPath = AssetDatabase.GetAssetPath(script);
+            string assetPath = GetOVRPluginInfoScriptAssetPath();
+            if (string.IsNullOrWhiteSpace(assetPath))
+            {
+                return null;
+            }
+
             return UnityEditor.PackageManager.PackageInfo.FindForAssetPath(assetPath);
         }
 
         public static bool IsInsidePackageDistribution()
         {
-            var so = CreateInstance(typeof(OVRPluginInfo));
-            var script = MonoScript.FromScriptableObject(so);
-            string assetPath = AssetDatabase.GetAssetPath(script);
+            string assetPath = GetOVRPluginInfoScriptAssetPath();
+            if (string.IsNullOrWhiteSpace(assetPath))
+            {
+                return true;
+            }
+
             return assetPath.StartsWith("Packages\\", StringComparison.InvariantCultureIgnoreCase) ||
                     assetPath.StartsWith("Packages/", StringComparison.InvariantCultureIgnoreCase);
         }

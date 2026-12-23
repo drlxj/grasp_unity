@@ -151,7 +151,7 @@ namespace Oculus.Interaction
             InteractableRegistry<TInteractor, TInteractable> registry,
             TInteractor interactor,
             Dictionary<string, float> shapeProbability, 
-             out Vector3 bestHitPoint)
+             out Vector3 bestHitPoint, int packetId = 0)
         {
             if (_detector == null)
             {
@@ -174,7 +174,7 @@ namespace Oculus.Interaction
                 registry.List(interactor),
                 _stableCandidate == null,
                 shapeProbability,
-                out bestHitPoint);
+                out bestHitPoint, packetId);
 
             if (candidate != _pointedCandidate)
             {
@@ -225,7 +225,7 @@ namespace Oculus.Interaction
         private List<(TInteractable candidate, float candidateScore, Vector3 hitPoint, string candidateName, float gestureScore, float posScore, float MethodID)> candidateData 
             = new List<(TInteractable, float, Vector3, string, float, float, float)>();
         private TInteractable ComputeBestInteractable(IEnumerable<TInteractable> candidates,
-            bool narrowSearch, Dictionary<string, float> gestureProbability, out Vector3 bestHitPoint)
+            bool narrowSearch, Dictionary<string, float> gestureProbability, out Vector3 bestHitPoint, int packetId = 0)
         {
             if (gestureProbability.Count != candidates.Count())
             {
@@ -237,7 +237,7 @@ namespace Oculus.Interaction
             float bestScore = 0f; 
             bestHitPoint = Vector3.zero;
             candidateScores.Clear();
-            candidateScores.Add($"{"Name",-15} {"Gesture",8} {"Pos",8} {"Weight",8} {"Final",8}");
+            candidateScores.Add($"{"PacketID",-8} {"Name",-15} {"Gesture",8} {"Pos",8} {"Weight",8} {"Final",8}");
 
             // if it is not combi, use old method
             if (MethodID != 3.0f)
@@ -261,7 +261,7 @@ namespace Oculus.Interaction
                         posScore = 0.0f;
                         finalScore = gestureScore;
                     }
-                    candidateScores.Add($"{name,-15} {gestureScore,8:F4} {posScore,8:F4} {MethodID,8:F2} {finalScore,8:F4}");
+                    candidateScores.Add($"{packetId,-8} {name,-15} {gestureScore,8:F4} {posScore,8:F4} {MethodID,8:F2} {finalScore,8:F4}");
                     
                     // 输出每个候选者的详细信息
                     Debug.Log($"Processing candidate: {name} | GestureScore: {gestureScore:F4} | PosScore: {posScore:F4} | MethodID: {MethodID:F2} | FinalScore: {finalScore:F4}");
@@ -326,7 +326,7 @@ namespace Oculus.Interaction
 
                     float finalScore =  candidateScore / marginal_probability;
 
-                    candidateScores.Add($"{name,-15} {gestureScore,8:F4} {posScore,8:F4} {MethodID,8:F2} {finalScore,8:F4}");
+                    candidateScores.Add($"{packetId,-8} {name,-15} {gestureScore,8:F4} {posScore,8:F4} {MethodID,8:F2} {finalScore,8:F4}");
 
                     if (finalScore > bestScore)
                     {

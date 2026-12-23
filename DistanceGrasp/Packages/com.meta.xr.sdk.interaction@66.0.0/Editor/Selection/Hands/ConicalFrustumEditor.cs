@@ -34,16 +34,24 @@ namespace Oculus.Interaction.Editor
 
         private const float SURFACE_SPACING = 10f;
 
-        private void Awake()
+        private void OnEnable()
         {
             _frustum = target as ConicalFrustum;
 
-            _minLengthProperty = serializedObject.FindProperty("_minLength");
-            _maxLengthProperty = serializedObject.FindProperty("_maxLength");
+            if (serializedObject != null)
+            {
+                _minLengthProperty = serializedObject.FindProperty("_minLength");
+                _maxLengthProperty = serializedObject.FindProperty("_maxLength");
+            }
         }
 
         private void OnSceneGUI()
         {
+            if (_frustum == null)
+            {
+                return;
+            }
+
             if (Event.current.type == EventType.Repaint)
             {
                 Handles.color = EditorConstants.PRIMARY_COLOR;
@@ -53,12 +61,18 @@ namespace Oculus.Interaction.Editor
 
         private void DrawConeFrustrum()
         {
+            if (_frustum == null)
+            {
+                return;
+            }
+
             Vector3 origin = _frustum.Pose.position;
             Vector3 direction = _frustum.Pose.forward;
             Vector3 tangent = _frustum.Pose.up;
 
-            float minLength = _minLengthProperty.floatValue;
-            float maxLength = _maxLengthProperty.floatValue;
+            // 如果属性未初始化，使用默认值或直接从frustum获取
+            float minLength = (_minLengthProperty != null) ? _minLengthProperty.floatValue : _frustum.MinLength;
+            float maxLength = (_maxLengthProperty != null) ? _maxLengthProperty.floatValue : _frustum.MaxLength;
 
             Vector3 start = origin + direction * minLength;
             Vector3 end = origin + direction * maxLength;

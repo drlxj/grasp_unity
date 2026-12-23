@@ -413,7 +413,7 @@ namespace Oculus.Interaction
                     if (canThrow)
                     {
                         Process(true);
-                        LoadThrowVelocities();
+                        // LoadThrowVelocities();
                     }
                     Teardown();
                 }

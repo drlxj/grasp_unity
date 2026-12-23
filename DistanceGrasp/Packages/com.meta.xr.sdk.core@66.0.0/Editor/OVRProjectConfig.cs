@@ -217,9 +217,13 @@ public class OVRProjectConfig : ScriptableObject, ISerializationCallbackReceiver
 
     internal static string ComputeOculusProjectAssetPath(string assetName)
     {
-        var so = ScriptableObject.CreateInstance(typeof(OVRPluginInfo));
-        var script = MonoScript.FromScriptableObject(so);
-        string assetPath = AssetDatabase.GetAssetPath(script);
+        string assetPath = OVRPluginInfo.GetOVRPluginInfoScriptAssetPath();
+        if (string.IsNullOrWhiteSpace(assetPath))
+        {
+            throw new InvalidOperationException(
+                "Could not resolve path to OVRPluginInfo.cs; Meta XR Core Editor scripts may not be compiled yet.");
+        }
+
         string editorDir = Directory.GetParent(assetPath).FullName;
         string ovrDir = Directory.GetParent(editorDir).FullName;
         string oculusDir = Directory.GetParent(ovrDir).FullName;

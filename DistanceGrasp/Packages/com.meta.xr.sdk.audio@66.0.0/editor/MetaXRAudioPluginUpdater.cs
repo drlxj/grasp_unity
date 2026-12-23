@@ -62,15 +62,68 @@ class MetaXRAudioPluginUpdater
         return Directory.GetParent(Application.dataPath).FullName;
     }
 
-    private static string GetUtilitiesRootPath()
+    private static string ResolveUpdaterStubScriptAssetPath()
     {
+        foreach (string guid in AssetDatabase.FindAssets("MetaXRAudioPluginUpdaterStub"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!path.EndsWith("MetaXRAudioPluginUpdaterStub.cs", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var ms = AssetDatabase.LoadAssetAtPath<MonoScript>(path);
+            if (ms != null && ms.GetClass() == typeof(MetaXRAudioPluginUpdaterStub))
+            {
+                return path;
+            }
+        }
+
         var so = ScriptableObject.CreateInstance(typeof(MetaXRAudioPluginUpdaterStub));
         var script = MonoScript.FromScriptableObject(so);
-        string assetPath = AssetDatabase.GetAssetPath(script);
-        string editorDir = Directory.GetParent(assetPath).FullName;
-        string ovrDir = Directory.GetParent(editorDir).FullName;
+        UnityEngine.Object.DestroyImmediate(so);
+        if (script != null)
+        {
+            string p = AssetDatabase.GetAssetPath(script);
+            if (!string.IsNullOrWhiteSpace(p))
+            {
+                return p;
+            }
+        }
 
-        return ovrDir;
+        var packageInfo =
+            UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(MetaXRAudioPluginUpdaterStub).Assembly);
+        if (packageInfo != null && !string.IsNullOrEmpty(packageInfo.assetPath))
+        {
+            return $"{packageInfo.assetPath}/editor/MetaXRAudioPluginUpdaterStub.cs";
+        }
+
+        return null;
+    }
+
+    private static string GetUtilitiesRootPath()
+    {
+        string assetPath = ResolveUpdaterStubScriptAssetPath();
+        if (string.IsNullOrWhiteSpace(assetPath))
+        {
+            throw new InvalidOperationException(
+                "Could not resolve MetaXRAudioPluginUpdaterStub.cs; Meta XR Audio Editor may not be loaded yet.");
+        }
+
+        var editorParent = Directory.GetParent(assetPath);
+        if (editorParent == null)
+        {
+            throw new InvalidOperationException($"Invalid asset path (no parent): {assetPath}");
+        }
+
+        string editorDir = editorParent.FullName;
+        var packageRootParent = Directory.GetParent(editorDir);
+        if (packageRootParent == null)
+        {
+            throw new InvalidOperationException($"Invalid editor directory (no parent): {editorDir}");
+        }
+
+        return packageRootParent.FullName;
     }
 
     public static string GetVersionDescription(System.Version version)

@@ -2,7 +2,7 @@
     "name": "Meta.XR.Audio.Editor",
     "rootNamespace": "",
     "references": [
-        "Meta.XR.Audio"
+        "GUID:a9f1da384a134aa5af763cbed09bbfcf"
     ],
     "includePlatforms": [
         "Editor"

@@ -13,7 +13,7 @@ public class ActionReceiver : MonoBehaviour
         "\n1 means shape only and 0 means position only.")]
     public bool DebugSwitch;
     private static CommandMessage latestMsg = null;
-
+    
     private static readonly Lazy<Dictionary<ObjectType, string>> _enumNameCache =
         new(() =>
         {

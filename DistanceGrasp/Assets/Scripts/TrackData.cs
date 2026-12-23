@@ -94,8 +94,8 @@ public class TrackData : MonoBehaviour
         if (Time.time >= nextUpdateTime)
         {
             nextUpdateTime = Time.time + updateInterval;
-            OnJointUpdated(out TelemetryMessage message);
-            currentMessage = message;
+                OnJointUpdated(out TelemetryMessage message);
+                currentMessage = message;
         }
     }
 
@@ -157,14 +157,11 @@ public class TrackData : MonoBehaviour
 
         message.objectStates = AddObjectsToTelemetryMessage(root, out string objInfo);
         
-        // 缓存手势数据
-        if (UserStudyDataRecorder.Instance != null)
-        {
-            UserStudyDataRecorder.Instance.CacheGestureData((int)message.packetIdx, message);
-        }
-        
         // 通知SimpleTestManager更新packetId
         OnTelemetryDataSent?.Invoke((int)message.packetIdx);
+        
+        // 记录数据发送
+        Debug.Log($"[TrackData] Sending packet {message.packetIdx} to Python at {Time.time:F3}s");
         
         socket.SendData(message.ToBytes());
     }
