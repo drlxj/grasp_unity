@@ -1,0 +1,123 @@
+# Unified configuration for Point & Grasp training and evaluation.
+# Switch between evaluation protocols via `--split <name>` (e.g. within_subject, cross_subject, cross_object).
+
+[paths]
+EXP_ROOT = "./experiments"
+ORG_DATA_PATH = "E:/PythonCodes/grasp_unity/dataset/preprocessed_dataset_paper"
+GRAB_PATH = ""
+
+[wandb]
+project = "point_and_grasp"
+entity = ""
+
+[training]
+epochs = 120
+batch_size = 64
+lr = 1e-3
+weight_decay = 1e-4
+lr_step_size = 10
+lr_gamma = 0.5
+
+[loss_weights]
+obj_logit = 1.0
+regular = 0.001
+
+# =============================================================================
+# Data splits
+# Subjects are listed by number (folders s1, s2, ...). For each split, the
+# listed subjects' sessions are pooled, shuffled with seed 42, and split 80/20
+# into train and val.
+# =============================================================================
+
+[splits.within_subject]
+datasets = ["org"]
+train_org_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]
+train_org_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones", "knife",
+    "mouse", "mug", "plate", "pottedmeatcan", "spherelarge", "spheresmall", "stapler", "scissors",
+    "smartphone", "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]
+val_org_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]
+val_org_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones", "knife",
+    "mouse", "mug", "plate", "pottedmeatcan", "spherelarge", "spheresmall", "stapler", "scissors",
+    "smartphone", "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]
+
+[splits.cross_subject]
+datasets = ["org"]
+train_org_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+train_org_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones", "knife",
+    "mouse", "mug", "plate", "pottedmeatcan", "spherelarge", "spheresmall", "stapler", "scissors",
+    "smartphone", "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]
+val_org_subjects = [14, 15, 17, 18, 19, 20]
+val_org_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones", "knife",
+    "mouse", "mug", "plate", "pottedmeatcan", "spherelarge", "spheresmall", "stapler", "scissors",
+    "smartphone", "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]
+
+[splits.cross_object]
+datasets = ["org"]
+train_org_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]
+train_org_objects = [
+    "alarmclock", "banana", "binoculars", "bowl", "crackerbox",
+    "cup", "flashlight", "fryingpan", "gamecontroller", "headphones",
+    "knife", "mouse", "mug", "plate", "pottedmeatcan", "smartphone", "spheresmall", "stapler",
+    "watch", "waterbottle", "wineglass",
+]
+val_org_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]
+val_org_objects = [
+    "spherelarge", "apple", "eyeglasses", "disklid", "camera", "teapot", "toothpaste", "hammer",
+]
+
+# GRAB baseline: train and evaluate on GRAB within-subject
+[splits.grab_within_subject]
+datasets = ["grab"]
+train_grab_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+train_grab_objects = [
+    "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "fryingpan", "hammer", "headphones", "knife", "mouse", "mug", "plate",
+    "pottedmeatcan", "smartphone", "spherelarge", "spheremedium", "spheresmall", "teapot",
+    "toothpaste", "toruslarge", "watch", "waterbottle", "wineglass",
+]
+val_grab_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+val_grab_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones",
+    "knife", "mouse", "mug", "plate", "pottedmeatcan", "smartphone", "spherelarge", "spheresmall", "stapler",
+    "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]
+
+# GRAB baseline: train on GRAB, evaluate on ORG_dataset
+[splits.grab_to_org]
+datasets = ["grab", "org"]
+train_org_subjects = []
+train_org_objects = []
+val_org_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]
+val_org_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones", "knife",
+    "mouse", "mug", "plate", "pottedmeatcan", "spherelarge", "spheresmall", "stapler", "scissors",
+    "smartphone", "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]
+train_grab_subjects = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+train_grab_objects = [
+    "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "fryingpan", "hammer", "headphones", "knife", "mouse", "mug", "plate",
+    "pottedmeatcan", "smartphone", "spherelarge", "spheremedium", "spheresmall", "teapot",
+    "toothpaste", "toruslarge", "watch", "waterbottle", "wineglass",
+]
+val_grab_subjects = []
+val_grab_objects = [
+    "alarmclock", "apple", "banana", "binoculars", "bowl", "camera", "crackerbox",
+    "cup", "disklid", "eyeglasses", "flashlight", "fryingpan", "gamecontroller", "hammer", "headphones",
+    "knife", "mouse", "mug", "plate", "pottedmeatcan", "smartphone", "spherelarge", "spheresmall", "stapler",
+    "teapot", "toothpaste", "watch", "waterbottle", "wineglass",
+]

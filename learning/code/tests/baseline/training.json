@@ -1,0 +1,162 @@
+{
+  "dual": {
+    "steps": [
+      {
+        "obj_logit": 0.8157793879508972,
+        "regular": 1965.0709228515625,
+        "total": 2.780850410461426
+      },
+      {
+        "obj_logit": 0.7921116948127747,
+        "regular": 1962.7855224609375,
+        "total": 2.754897356033325
+      },
+      {
+        "obj_logit": 0.7745926976203918,
+        "regular": 1960.5189208984375,
+        "total": 2.735111713409424
+      },
+      {
+        "obj_logit": 0.8045679926872253,
+        "regular": 1958.01171875,
+        "total": 2.762579917907715
+      },
+      {
+        "obj_logit": 0.760495126247406,
+        "regular": 1955.3031005859375,
+        "total": 2.7157983779907227
+      },
+      {
+        "obj_logit": 0.7249965667724609,
+        "regular": 1952.361572265625,
+        "total": 2.6773581504821777
+      }
+    ],
+    "val": [
+      {
+        "VAL_AUC-ROC": NaN,
+        "VAL_Accuracy": 1.0,
+        "VAL_F1-Score": 1.0,
+        "VAL_High Confidence on Negatives (>0.5)": 0.0,
+        "VAL_Low Confidence on Positives (<0.7)": 1.0,
+        "VAL_Precision": 1.0,
+        "VAL_Recall": 1.0,
+        "VAL_ece": 0.4626627564430237,
+        "VAL_obj_logit": 0.9316059052944183,
+        "VAL_regular": 1958.01171875,
+        "VAL_total": 2.8896178007125854,
+        "epoch": 0.0,
+        "trial_top1": 1.0,
+        "trial_top3": 1.0
+      },
+      {
+        "VAL_AUC-ROC": NaN,
+        "VAL_Accuracy": 1.0,
+        "VAL_F1-Score": 1.0,
+        "VAL_High Confidence on Negatives (>0.5)": 0.0,
+        "VAL_Low Confidence on Positives (<0.7)": 1.0,
+        "VAL_Precision": 1.0,
+        "VAL_Recall": 1.0,
+        "VAL_ece": 0.4445553421974182,
+        "VAL_obj_logit": 0.8817824721336365,
+        "VAL_regular": 1949.27490234375,
+        "VAL_total": 2.8310574293136597,
+        "epoch": 1.0,
+        "trial_top1": 1.0,
+        "trial_top3": 1.0
+      }
+    ],
+    "checkpoints": {
+      "0": {
+        "model_state_dict": "7b4292b083071983b521314c94797b69b4d4e02109f5c51d5c5e82ef35d7856a",
+        "optimizer_state_dict": "69a821a22486ca24fba98828fd52ffe1331a237397b26ebca4a07e7c8ff59e14",
+        "scheduler_state_dict": "2d4593f19c2b2a390bbe1bd003fd99b5ad307db634139b5a7f9c8f96c99130da"
+      },
+      "1": {
+        "model_state_dict": "0e22d4cd791187eef5c32978ab902cff390f191492cb9fc9149246e67c5b6099",
+        "optimizer_state_dict": "e93f92f52af61315be03b9514c03ade35744f0e1b55ba5bc201d4568ce07a265",
+        "scheduler_state_dict": "489b500f84051742da62a04b1fa279e39aeb81173bab26fb7c396abe17bab289"
+      }
+    }
+  },
+  "single": {
+    "steps": [
+      {
+        "obj_logit": 1.1127376556396484,
+        "regular": 1280.9888916015625,
+        "total": 2.3937265872955322
+      },
+      {
+        "obj_logit": 1.141683578491211,
+        "regular": 1280.2220458984375,
+        "total": 2.421905517578125
+      },
+      {
+        "obj_logit": 1.1348724365234375,
+        "regular": 1279.4110107421875,
+        "total": 2.414283514022827
+      },
+      {
+        "obj_logit": 1.0826770067214966,
+        "regular": 1278.4539794921875,
+        "total": 2.361131191253662
+      },
+      {
+        "obj_logit": 1.0654765367507935,
+        "regular": 1277.3656005859375,
+        "total": 2.3428421020507812
+      },
+      {
+        "obj_logit": 1.0352572202682495,
+        "regular": 1276.104248046875,
+        "total": 2.31136155128479
+      }
+    ],
+    "val": [
+      {
+        "VAL_AUC-ROC": NaN,
+        "VAL_Accuracy": 0.0,
+        "VAL_F1-Score": 0.0,
+        "VAL_High Confidence on Negatives (>0.5)": 0.0,
+        "VAL_Low Confidence on Positives (<0.7)": 1.0,
+        "VAL_Precision": 0.0,
+        "VAL_Recall": 0.0,
+        "VAL_ece": 0.5041962563991547,
+        "VAL_obj_logit": 1.0524307489395142,
+        "VAL_regular": 1278.4539794921875,
+        "VAL_total": 2.33088481426239,
+        "epoch": 0.0,
+        "trial_top1": 1.0,
+        "trial_top3": 1.0
+      },
+      {
+        "VAL_AUC-ROC": NaN,
+        "VAL_Accuracy": 0.0,
+        "VAL_F1-Score": 0.0,
+        "VAL_High Confidence on Negatives (>0.5)": 0.0,
+        "VAL_Low Confidence on Positives (<0.7)": 1.0,
+        "VAL_Precision": 0.0,
+        "VAL_Recall": 0.0,
+        "VAL_ece": 0.5083273351192474,
+        "VAL_obj_logit": 1.065081536769867,
+        "VAL_regular": 1274.7403564453125,
+        "VAL_total": 2.3398220539093018,
+        "epoch": 1.0,
+        "trial_top1": 1.0,
+        "trial_top3": 1.0
+      }
+    ],
+    "checkpoints": {
+      "0": {
+        "model_state_dict": "6e5284778fedba38e4c4114c39f4f914944f8297198d243f73c6acf4da82c47d",
+        "optimizer_state_dict": "01c2c39980501522ed5e1db8424234d99226908dcf185fc64233025458414192",
+        "scheduler_state_dict": "2d4593f19c2b2a390bbe1bd003fd99b5ad307db634139b5a7f9c8f96c99130da"
+      },
+      "1": {
+        "model_state_dict": "86a31068b5d24f1ec0e98571cda54eb3b9e7abab9a5da1f798e4e806dc9e2894",
+        "optimizer_state_dict": "23d0dbf1ed0e5ac850c59fe61e64bee5aec24e89fb01e49e8616235ca0c05a5c",
+        "scheduler_state_dict": "489b500f84051742da62a04b1fa279e39aeb81173bab26fb7c396abe17bab289"
+      }
+    }
+  }
+}

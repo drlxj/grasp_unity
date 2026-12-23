@@ -1,0 +1,30 @@
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 7116
+Number of negative samples: 0
+Length of train dataset:  7116
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands
+Number of positive samples: 1813
+Number of negative samples: 0
+Length of val dataset:  1813
+[ inference_net ] total trainable parameters : 815233
+  0%|                                                   | 0/120 [00:09<?, ?it/s]
+Traceback (most recent call last):                                              
+  File "/home/luox4/popup/grab-inference/train.py", line 104, in <module>
+    main(config)
+  File "/home/luox4/popup/grab-inference/train.py", line 78, in main
+    trainer.train_model(cfg.epochs)
+  File "/home/luox4/popup/grab-inference/popup/core/trainer.py", line 272, in train_model
+    val_log, fig = self.eval_model(epoch, n_counter=1, has_figure=True)
+  File "/home/luox4/popup/grab-inference/popup/core/trainer.py", line 667, in eval_model
+    metrics = self.compute_classification_metrics(y_true=all_labels_flat, y_prob=all_probs_flat)
+  File "/home/luox4/popup/grab-inference/popup/core/trainer.py", line 544, in compute_classification_metrics
+    auc_roc = roc_auc_score(y_true, y_prob)  # Uses probabilities instead of hard labels
+  File "/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/utils/_param_validation.py", line 213, in wrapper
+    return func(*args, **kwargs)
+  File "/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_ranking.py", line 640, in roc_auc_score
+    return _average_binary_score(
+  File "/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_base.py", line 76, in _average_binary_score
+    return binary_metric(y_true, y_score, sample_weight=sample_weight)
+  File "/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/sklearn/metrics/_ranking.py", line 382, in _binary_roc_auc_score
+    raise ValueError(
+ValueError: Only one class present in y_true. ROC AUC score is not defined in that case.

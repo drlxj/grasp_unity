@@ -1,0 +1,8 @@
+{
+  "python": "3.9.25",
+  "torch": "2.8.0+cu128",
+  "numpy": "1.26.4",
+  "sklearn": "1.6.1",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "data": "E:/PythonCodes/grasp_unity/dataset/preprocessed_dataset"
+}

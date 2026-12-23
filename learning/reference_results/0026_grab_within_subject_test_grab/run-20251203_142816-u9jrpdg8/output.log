@@ -1,0 +1,18 @@
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands_pos=neg
+Number of positive samples: 5169
+Number of negative samples: 8598
+Length of train dataset:  13767
+Loading data from /work/luox4/object_popup_data/preprocessed_grab/grab_hands_pos=neg
+Number of positive samples: 0
+Number of negative samples: 0
+Length of val dataset:  0
+Traceback (most recent call last):
+  File "/home/luox4/popup/grab-inference/train.py", line 104, in <module>
+    main(config)
+  File "/home/luox4/popup/grab-inference/train.py", line 58, in main
+    val_dataloader = torch.utils.data.DataLoader(
+  File "/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/torch/utils/data/dataloader.py", line 376, in __init__
+    sampler = RandomSampler(dataset, generator=generator)  # type: ignore[arg-type]
+  File "/home/luox4/miniforge3/envs/grab/lib/python3.9/site-packages/torch/utils/data/sampler.py", line 164, in __init__
+    raise ValueError(
+ValueError: num_samples should be a positive integer value, but got num_samples=0

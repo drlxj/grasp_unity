@@ -1,0 +1,17 @@
+# What train.py and eval_ckpt.py import, at the versions of the original runs on saimaa
+# (reference_results/*/run-*/requirements.txt). tomlkit needs >= 0.11 for unwrap().
+# For a GPU build of torch, install it first from https://pytorch.org for your CUDA version.
+name: grasp-classifier
+channels:
+  - conda-forge
+dependencies:
+  - python=3.9
+  - pip
+  - pip:
+    - torch==2.5.1
+    - numpy==1.23.5
+    - scikit-learn==1.5.1
+    - matplotlib==3.9.2
+    - tomlkit==0.13.2
+    - tqdm==4.66.5
+    - wandb==0.19.11
