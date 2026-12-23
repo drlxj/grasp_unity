@@ -149,8 +149,12 @@ def main():
     )
     print(f"[ app ] listening on {args.ip}:{args.rx_port}, replying to {args.ip}:{args.tx_port}")
 
+    first_packet = True
     while True:
         telemetry_packet = TelemetryMessage.from_bytes(data_queue.get())
+        if first_packet:
+            print(f"[ app ] connected! first packet idx={telemetry_packet.telemetry_packet_idx}, n_objects={telemetry_packet.object_count}")
+            first_packet = False
         command_message = infer_frame(
             telemetry_packet=telemetry_packet,
             model=model,

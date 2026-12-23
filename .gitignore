@@ -1,6 +1,5 @@
-*.png
+# Keep *.meta, *.mat, *.png, *.fbx, *.anim tracked for Unity assets
 *.ipynb
-*.meta
 .idea
 
 .DS_Store
@@ -26,11 +25,9 @@ DistanceGrasp/Obj/
 DistanceGrasp/Logs/
 DistanceGrasp/MemoryCaptures/
 DistanceGrasp/Assets/LogData
-DistanceGrasp/Assets/Objects
 DistanceGrasp/.vscode
-*.fbx
-*.anim
-*.mat
+DistanceGrasp/*.csproj
+DistanceGrasp/*.sln
 
 user_study_data/
 collected_data/
