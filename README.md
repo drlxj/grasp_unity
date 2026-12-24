@@ -165,6 +165,7 @@ To train on this data, see [learning/README.md](learning/README.md#3-preprocess)
 
 ## Citation
 
+```bibtex
 @inproceedings{luo2026pointgrasp,
   title     = {Point \& Grasp: Flexible Selection of Out-of-Reach Objects Through Probabilistic Cue Integration},
   author    = {Luo, Xuejing and Moon, Hee-Seung and Holz, Christian and Oulasvirta, Antti},
@@ -173,3 +174,4 @@ To train on this data, see [learning/README.md](learning/README.md#3-preprocess)
   publisher = {ACM},
   doi       = {10.1145/3772318.3790836}
 }
+```
